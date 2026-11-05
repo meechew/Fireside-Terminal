@@ -7,7 +7,7 @@
 // the merge to master: nothing here reaches a visitor until that deploy, so
 // intermediate numbers would only burn cache generations for builds nobody
 // ever fetched.
-const CACHE = "fireside-v8"; // v8 = the 1.1.0 shell (animated POST, hearth-glow art, portrait layout, donation links)
+const CACHE = "fireside-v9"; // v9 = small-window layout fixes (phone landscape height fit, two-row theme strip, 15 px rail labels); v8 = the 1.1.0 shell
 
 const SHELL = [
   "./",
