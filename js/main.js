@@ -117,20 +117,27 @@ const PORTRAIT_BTN_PX = 15;   // panel text -- NOT layout.fontPx
 // Above about 589 px -- upright tablets -- nothing truncates. That figure was
 // worked out when DIGITAL RAIN (12 characters) was the longest name; since
 // ABYSS took its slot back (2026-09-25) the longest is ALEJANDRA (9), so the
-// real threshold is lower. On a phone the floor still wins and the longest
-// names (ALEJANDRA, PHOSPHOR) are the ones that ellipsize. That is the
-// deliberate trade: eight
+// real threshold is lower (522 px). Below it the row WRAPS to two rows of
+// four (STRIP_WRAP_COLS) rather than ellipsizing: a single row on a phone
+// floored at STRIP_FONT_MIN carried "DEF...", "CLA...", "ALE..." and
+// "PHO..." at 360 px and "ALEJ..." / "PHOS..." at 411 px (2026-11-04), and
+// a name cut to three letters is a bug, not a trade. Two rows of four give
+// each cell a quarter of the width, which at 360 px holds ALEJANDRA at the
+// control font itself, so on every phone the strip reads at the same size as
+// the controls above it. The row still shows all eight AT ONCE -- eight
 // palettes you can see and reach beat eight whole words parked off-screen
-// behind a scroll gesture nobody knows is there. Every name is still unique
-// in its first four characters, so a clipped one is never ambiguous.
+// behind a scroll gesture nobody knows is there -- it just costs one more
+// row of the frame's budget, which the phone's height has to spare.
 //
-// The three geometry values are duplicated in css/style.css (`body.portrait
-// #right`) because the browser lays the cells out and this only predicts the
-// result. Change them together or the type stops matching its cell.
-const STRIP_GAP      = BTN_GAP;          // the control grid's own gap and gutters,
-const STRIP_PAD_X    = PORTRAIT_MARGIN;  // so the two blocks line up edge to edge
-const STRIP_CELL_PAD = 2;     // each cell's gutters
-const STRIP_FONT_MIN = 11;
+// The four geometry values are duplicated in css/style.css (`body.portrait
+// #right`, `body.strip-wrap #right`) because the browser lays the cells out
+// and this only predicts the result. Change them together or the type stops
+// matching its cell.
+const STRIP_GAP       = BTN_GAP;          // the control grid's own gap and gutters,
+const STRIP_PAD_X     = PORTRAIT_MARGIN;  // so the two blocks line up edge to edge
+const STRIP_CELL_PAD  = 2;     // each cell's gutters
+const STRIP_FONT_MIN  = 11;
+const STRIP_WRAP_COLS = 4;     // columns once the single row cannot carry the names
 // Landscape floor: however little room the rails leave, the frame never gets
 // squeezed below this, which is what keeps the width budget positive.
 const MIN_BOX_W  = 320;
@@ -162,12 +169,24 @@ function safeInsets() {
 // Largest font whose frame fits the width and height budgets. cw is rounded
 // to a whole pixel, so the size the ratios pick can still overflow by a few
 // columns' worth -- hence the step-down against the real measured width.
-function fitFont(borderW, rowBudget, availW, availH, limitW) {
+//
+// The same goes for height: ch is ceil()ed, so at small sizes the ratio
+// under-estimates the line and the frame can come out taller than the
+// window. On a phone held sideways (914x411 dp) it picked a size whose 39
+// rows needed 429 px and clipped the frame's top border (2026-11-04). limitH
+// is the hard ceiling, the whole window in landscape, NOT the 96% budget, so
+// a size that already fits (39 x 27 = 1053 px at 1080p) is never stepped down
+// and the TV layout is unchanged.
+function fitFont(borderW, rowBudget, availW, availH, limitW, limitH) {
   const base = measure(fireCtx, 100);
   const byW = availW / borderW / (base.cw / 100);
   const byH = availH / rowBudget / (base.ch / 100);
   let px = Math.max(FONT_FLOOR, Math.floor(Math.min(byW, byH)));
-  while (px > FONT_FLOOR && measure(fireCtx, px).cw * borderW > limitW) px--;
+  while (px > FONT_FLOOR) {
+    const m = measure(fireCtx, px);
+    if (m.cw * borderW <= limitW && m.ch * rowBudget <= limitH) break;
+    px--;
+  }
   return px;
 }
 
@@ -183,24 +202,36 @@ function computeLayout(W, H) {
 
   const inset = safeInsets();
   let fontPx, railW = PANEL_W, frameTop = 0, frameBudgetH = 0;
-  let blockTop = 0, controlsH = 0, stripPx = 0;
+  let blockTop = 0, controlsH = 0, stripPx = 0, stripH = STRIP_H, stripWrap = false;
 
   if (portrait) {
+    // The palette strip first, since its row count is part of the block the
+    // frame has to leave room for. The type size is whatever the cell can
+    // hold: the largest at which the longest name still fits whole, capped
+    // at the control font. If even the floor cannot carry it in one row of
+    // eight, the row wraps to STRIP_WRAP_COLS and the size is taken again
+    // against the wider cell.
+    const nameMax = PALETTES.reduce((n, p) => Math.max(n, p.name.length), 1);
+    const cwPerPx = measure(fireCtx, 100).cw / 100;
+    const fitPx = (cols) => {
+      const cellW = (W - 2 * STRIP_PAD_X - (cols - 1) * STRIP_GAP) / cols;
+      return Math.floor((cellW - 2 * STRIP_CELL_PAD) / nameMax / cwPerPx);
+    };
+    let stripCols = PALETTES.length;
+    stripWrap = fitPx(stripCols) < STRIP_FONT_MIN;
+    if (stripWrap) stripCols = STRIP_WRAP_COLS;
+    const stripRows = Math.ceil(PALETTES.length / stripCols);
+    stripPx = Math.max(STRIP_FONT_MIN, Math.min(PORTRAIT_BTN_PX, fitPx(stripCols)));
+    stripH  = stripRows * STRIP_H + (stripRows - 1) * STRIP_GAP;
+
     const rows = Math.ceil(LEFT_LABELS.length / CONTROL_COLS);
     controlsH = rows * BTN_MIN_H + (rows - 1) * BTN_GAP;
-    const blockH = controlsH + BTN_GAP + STRIP_H;
+    const blockH = controlsH + BTN_GAP + stripH;
     const availW = W - 2 * PORTRAIT_MARGIN;
     frameTop     = inset.top + PORTRAIT_MARGIN;
     frameBudgetH = H - inset.top - inset.bottom - blockH - PORTRAIT_MARGIN * 3;
     blockTop     = H - inset.bottom - PORTRAIT_MARGIN - blockH;
-    fontPx = fitFont(borderW, totalRows + HUD_ROWS, availW, frameBudgetH, availW);
-
-    const cells   = PALETTES.length;
-    const cellW   = (W - 2 * STRIP_PAD_X - (cells - 1) * STRIP_GAP) / cells;
-    const nameMax = PALETTES.reduce((n, p) => Math.max(n, p.name.length), 1);
-    const cwPerPx = measure(fireCtx, 100).cw / 100;
-    stripPx = Math.max(STRIP_FONT_MIN, Math.min(PORTRAIT_BTN_PX,
-      Math.floor((cellW - 2 * STRIP_CELL_PAD) / nameMax / cwPerPx)));
+    fontPx = fitFont(borderW, totalRows + HUD_ROWS, availW, frameBudgetH, availW, frameBudgetH);
   } else {
     railW = Math.max(0, Math.min(PANEL_W, Math.floor((W - MIN_BOX_W - 40) / 2)));
     frameBudgetH = H * 0.96;
@@ -208,7 +239,7 @@ function computeLayout(W, H) {
     // The step-down limit is the wider W - 2*railW - 8: if rounding pushes the
     // frame past the 40 px gutter it may eat into it rather than drop a whole
     // font size, which at these sizes costs a quarter of the box width.
-    fontPx = fitFont(borderW, totalRows, availW, frameBudgetH, W - 2 * railW - 8);
+    fontPx = fitFont(borderW, totalRows, availW, frameBudgetH, W - 2 * railW - 8, H);
   }
 
   const { cw, ch, ascent } = measure(fireCtx, fontPx);
@@ -232,7 +263,7 @@ function computeLayout(W, H) {
     ? { x: 0, y: blockTop, w: W, h: controlsH }
     : { x: Math.floor(borderX / 2 - railW / 2), y: railY, w: railW, h: railH };
   const rightBox = portrait
-    ? { x: 0, y: blockTop + controlsH + BTN_GAP, w: W, h: STRIP_H }
+    ? { x: 0, y: blockTop + controlsH + BTN_GAP, w: W, h: stripH }
     : { x: Math.floor((borderRight + W) / 2 - railW / 2), y: railY, w: railW, h: railH };
 
   // HUD/burn-in anchors -- deliberately NOT the panel boxes above. hud.js and
@@ -245,6 +276,30 @@ function computeLayout(W, H) {
   const rightX = portrait ? borderX + borderW * cw - PANEL_W
                           : rightBox.x + railW - PANEL_W;
 
+  // Landscape panel type. The rails' labels are the fire font, as on the TVs
+  // -- but that font is sized to put 83 columns across the window, and on a
+  // phone held sideways (800x360 dp) it came out at 7 px, which is texture,
+  // not a label (2026-11-04). So a label gets what its rail can carry: the
+  // largest size at which the longest label still fits the rail's width and
+  // a key's share of its height, capped at the portrait control size and
+  // never LESS than the fire font. At 1080p (26 px) and 720p (17 px) the fire
+  // font is already the larger and nothing changes; the lift only reaches
+  // windows under about 1100 px wide, where the fire font has dropped below
+  // PORTRAIT_BTN_PX. The 12 / 4 px gutters and the 8 px gap are .panel's in
+  // css/style.css; change them together.
+  const tightRails = !portrait && railW < RAIL_TIGHT_W;
+  let railPx = fontPx;
+  if (!portrait && fontPx < PORTRAIT_BTN_PX) {
+    const base     = measure(fireCtx, 100);
+    const labelMax = LEFT_LABELS.concat(PALETTES.map((p) => p.name))
+      .reduce((n, s) => Math.max(n, s.length), 1);
+    const keys = Math.max(LEFT_LABELS.length, PALETTES.length);
+    const keyH = (railH - (keys - 1) * 8) / keys;
+    const byW  = Math.floor((railW - 2 * (tightRails ? 4 : 12)) / labelMax / (base.cw / 100));
+    const byH  = Math.floor((keyH - 4) / (base.ch / 100));
+    railPx = Math.max(fontPx, Math.min(PORTRAIT_BTN_PX, byW, byH));
+  }
+
   return {
     portrait, fontPx, font: fontSpec(fontPx), cw, ch, ascent,
     borderX, borderY, fireX, fireY, rightBorderX, bottomBorderY,
@@ -252,9 +307,10 @@ function computeLayout(W, H) {
     leftBox, rightBox, leftX, rightX,
     // Panel text is sized independently of the fire font in portrait: the
     // grid may shrink to texture, a label may not.
-    buttonPx: portrait ? PORTRAIT_BTN_PX : fontPx,
-    stripPx: portrait ? stripPx : fontPx,
-    tightRails: !portrait && railW < RAIL_TIGHT_W,
+    buttonPx: portrait ? PORTRAIT_BTN_PX : railPx,
+    stripPx: portrait ? stripPx : railPx,
+    stripWrap,
+    tightRails,
   };
 }
 
@@ -305,6 +361,7 @@ function positionPanels() {
   // (css/style.css `body.portrait`), so the class and the boxes have to be
   // set together or the grid lands on rail coordinates.
   document.body.classList.toggle("portrait", layout.portrait);
+  document.body.classList.toggle("strip-wrap", layout.stripWrap);
   document.body.classList.toggle("tight-rails", layout.tightRails);
   for (const [panel, box] of [[leftPanel, layout.leftBox], [rightPanel, layout.rightBox]]) {
     panel.style.left = `${box.x}px`;
