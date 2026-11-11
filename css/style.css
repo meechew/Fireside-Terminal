@@ -43,10 +43,17 @@ body.idle, body.idle * {
   position: absolute;
   display: flex;
   flex-direction: column;
-  gap: 8px;
   padding: 0 12px;
   background: transparent;  /* let the fire/glow + CRT grid show around buttons */
 }
+
+/* The 8 px between stacked buttons is a margin, not flex `gap`: flexbox gap
+   is Chromium 84+, and webOS 5/6 (Chromium 68/79) and Tizen 5.5 (69) drop it,
+   so the buttons sat edge to edge there (seen in Chromium 68, 2026-11-11).
+   Same spacing either way, so main.js's layout math is unchanged. Portrait
+   lays the panels out as a grid or a row with its own gap and cancels this. */
+.panel button + button { margin-top: 8px; }
+body.portrait .panel button + button { margin-top: 0; }
 
 .panel button {
   flex: 1 1 0;
