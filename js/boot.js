@@ -21,7 +21,7 @@
 // stamping two lines to stamping one (the BIOS line), and blanks the bands
 // this module writes into.
 //
-// THE WHOLE POST IS 30 s, LAUNCH TO FIRE. The animated part runs ~7.6 s and
+// THE WHOLE POST IS 28 s, LAUNCH TO FIRE. The animated part runs ~7.6 s and
 // the rest is the prompt waiting to be struck; TOTAL_MS is measured from
 // navigation start, so the wait absorbs whatever the beats above cost.
 //
@@ -65,7 +65,16 @@ const DOT_MS    = 230;    // one dot ticks in
 const SETTLE_MS = 150;    // leader snaps full, status word prints
 const RAM_MS    = 1200;   // 0K -> 640K
 const FINAL_MS  = 750;    // the closing line holds, then its dots count in
-const TOTAL_MS  = 30000;  // the whole POST, launch to fire, if nobody strikes
+// The whole POST, launch to fire, if nobody strikes. 28 s, down from 30 s on
+// 2026-11-11 for every platform but Roku: LG rejected 1.1.0 with
+// TVAPPQA-66364 (P1), "the main screen does not appear after the splash
+// screen is displayed", tested on webOS 5.0. A C3 hands off on time from a
+// fresh install, so the boot itself works; the 2 s off the deadline is room
+// for a late start-up on an older, slower set. Roku's is 13 s
+// (Constants.brs) for its own 15 s certification rule. index.html's watchdog
+// backs this up. Retune with kPostTotalMs (AppLayout.cpp) and kTotalMs
+// (tvos/Sources/SplashScreen.swift).
+const TOTAL_MS  = 28000;
 
 // Status words, bracketed and colored by what they say, so the screen tells
 // its story at a glance: a free user sees a yellow <NOT INSTALLED> with two
@@ -93,7 +102,7 @@ const STATUS_COLOR = {
   READY:   GREEN,
   [POST_TEX_FOUND]: GREEN,
   // NOT INSTALLED is yellow, not red (2026-09-23), for two reasons that agree:
-  // a red line during a 30 s boot reads to store QA as a functional defect to
+  // a red line during a 28 s boot reads to store QA as a functional defect to
   // log (the 2026-09-21 review), and an empty co-processor socket is exactly
   // the thing a real BIOS reported as a warning — the part was never fitted,
   // nothing failed. The two SKIP lines under it are the same color for the
@@ -152,7 +161,7 @@ function finalHtml(shown, hot) {
 // count, the premium verdict, which features loaded), and at ~7.6 s it was
 // gone before anyone could read them. So the last beat shows this and stops,
 // and any key or click ignites. TOTAL_MS is the backstop — a TV left alone
-// must still reach the fire, so the wait ends 30 s after launch. Back keeps
+// must still reach the fire, so the wait ends TOTAL_MS after launch. Back keeps
 // working throughout, exactly as during the POST: these listeners only ADD,
 // and main.js's onKeyDown still sees the key.
 const PROMPT_TEXT = "STRIKE ANY KEY TO IGNITE . . .";
@@ -356,7 +365,7 @@ export function runBootSplash(opts) {
     await sleep(DOT_MS);
     showPrompt();
     // TOTAL_MS is measured from navigation start, like HOLD_MS, so the whole
-    // POST is 30 s to the fire however long the machine took to get here.
+    // POST is TOTAL_MS to the fire however long the machine took to get here.
     await sleep(Math.max(0, TOTAL_MS - now()));
     finish();
   }

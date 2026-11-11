@@ -7,7 +7,7 @@
 // the merge to master: nothing here reaches a visitor until that deploy, so
 // intermediate numbers would only burn cache generations for builds nobody
 // ever fetched.
-const CACHE = "fireside-v9"; // v9 = small-window layout fixes (phone landscape height fit, two-row theme strip, 15 px rail labels); v8 = the 1.1.0 shell
+const CACHE = "fireside-v10"; // v10 = boot POST deadline 30 s -> 28 s (in lockstep with the TV app); v9 = small-window layout fixes (phone landscape height fit, two-row theme strip, 15 px rail labels); v8 = the 1.1.0 shell
 
 const SHELL = [
   "./",
