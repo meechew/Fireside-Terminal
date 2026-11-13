@@ -10,7 +10,7 @@ import { Fire } from "./fire.js";
 import { Crt } from "./crt.js";
 import { AudioEngine, Mode } from "./audio.js";
 import { PLATFORM, keepScreenAlive, registerRemoteKeys, exitApp, isBackKey, applySafeArea } from "./platform.js";
-import { initDonation } from "./donate.js";
+import { initDonation, noDonate } from "./donate.js";
 import { runBootSplash } from "./boot.js";
 import { createHud } from "./hud.js";
 
@@ -62,10 +62,12 @@ const fireCanvas = document.getElementById("fire");
 const fireCtx = fireCanvas.getContext("2d");
 const leftPanel = document.getElementById("left");
 const rightPanel = document.getElementById("right");
-// No { nag }: this edition is free, so there is no premium blink and nothing
-// of the kind has ever been burned into its tube. It still gets the
-// now-playing burn (PLAN-1.1.0.md feature 14).
-const crt = new Crt(fireCanvas, document.getElementById("crt"), document.getElementById("grid"));
+// No premium blink on this free edition, but the always-lit DONATE HERE! is
+// burned in, beside the now-playing burn (PLAN-1.1.0.md feature 14). Like the
+// premium nag it belongs to the build, so ?IDSPISPOPD hides the live nag and
+// leaves this burn.
+const crt = new Crt(fireCanvas, document.getElementById("crt"), document.getElementById("grid"),
+                    { nag: DONATE_NAG_TEXT });
 let hud = null;
 
 const palette = () => PALETTES[paletteIndex];
@@ -628,25 +630,27 @@ async function init() {
   fireCanvas.addEventListener("pointerdown", onFirePointerDown);
   initIdleCursor();
   openDonation = initDonation(palette);
-  hud.nag.textContent = DONATE_NAG_TEXT;
-  hud.nag.classList.add("donate");
-  hud.nag.setAttribute("role", "button");
-  hud.nag.setAttribute("tabindex", "0");
-  hud.nag.setAttribute("aria-label", "Donate");
-  hud.nag.onclick = () => openDonation();
-  // Enter/Space on a focused div-with-role=button is not free the way it is
-  // on a real <button>; the element is hud.js's, so the keys are added here.
-  hud.nag.onkeydown = (e) => {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDonation(); }
-  };
-  donateNagOn = true;
-  // Visible from here on. createHud() starts it hidden and nothing else ever
-  // touches its visibility, because setNag() -- the only thing that would --
-  // is deliberately never called on this edition.
-  hud.nag.style.visibility = "visible";
-  styleDonateNag();
-  driftDonateNag();
-  setInterval(driftDonateNag, DONATE_DRIFT_MS);
+  if (!noDonate()) {
+    hud.nag.textContent = DONATE_NAG_TEXT;
+    hud.nag.classList.add("donate");
+    hud.nag.setAttribute("role", "button");
+    hud.nag.setAttribute("tabindex", "0");
+    hud.nag.setAttribute("aria-label", "Donate");
+    hud.nag.onclick = () => openDonation();
+    // Enter/Space on a focused div-with-role=button is not free the way it is
+    // on a real <button>; the element is hud.js's, so the keys are added here.
+    hud.nag.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDonation(); }
+    };
+    donateNagOn = true;
+    // Visible from here on. createHud() starts it hidden and nothing else ever
+    // touches its visibility, because setNag() -- the only thing that would --
+    // is deliberately never called on this edition.
+    hud.nag.style.visibility = "visible";
+    styleDonateNag();
+    driftDonateNag();
+    setInterval(driftDonateNag, DONATE_DRIFT_MS);
+  }
 
   // Boot splash — run the BIOS POST, then reveal the fire. Any key or click
   // skips it; boot.js owns both listeners and neither swallows the event, so

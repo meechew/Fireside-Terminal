@@ -80,10 +80,11 @@ export class Crt {
     // BUILD, not of the viewer: a version that ships the premium blink has a
     // tube that has been showing it for years, whether or not this
     // particular owner has paid. (In practice only a payer ever sees it —
-    // the CRT filter is itself premium.) The free PWA has no nag to have
-    // burned in, so it passes false.
+    // the CRT filter is itself premium.) `nag` may also be the text to burn:
+    // the PWA burns its own DONATE HERE! instead of the premium blink.
     this.etch = document.createElement("canvas");
-    this.etchNag = !!(opts && opts.nag);
+    const nag = opts && opts.nag;
+    this.etchNag = typeof nag === "string" ? nag : (nag ? NAG_TEXT : "");
     this.etchReady = false;
     // Fixed for the session: a resize must not rewrite the tube's history.
     this.smear = pickNames(SMEAR_NAMES);
@@ -186,7 +187,7 @@ export class Crt {
 
     if (this.etchNag) {
       x.textAlign = "right";
-      x.fillText(NAG_TEXT, L.rightX + PANEL_W - 12, y);
+      x.fillText(this.etchNag, L.rightX + PANEL_W - 12, y);
     }
     this.etchReady = true;
   }

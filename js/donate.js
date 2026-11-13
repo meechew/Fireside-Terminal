@@ -288,12 +288,21 @@ function build(p) {
   closeBtn.focus();
 }
 
+// ?IDSPISPOPD (any case): no card and no HUD nag (js/main.js). The CRT etch
+// is a property of the tube, not the viewer, so it stays.
+export function noDonate() {
+  for (const k of new URLSearchParams(location.search).keys()) {
+    if (k.toUpperCase() === "IDSPISPOPD") return true;
+  }
+  return false;
+}
+
 export function initDonation(getPalette) {
   const params = new URLSearchParams(location.search);
 
   // Opt out entirely. Checked before anything is wired up, so no listener is
   // registered at all — and it beats ?donate=1 when both are present.
-  if (params.has("nonag")) return () => {};
+  if (params.has("nonag") || noDonate()) return () => {};
 
   // `force` is a deliberate request (the HUD's DONATE HERE!), which is not
   // the same event as the automatic nag: the once-per-load guard exists so
