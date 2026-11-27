@@ -13,6 +13,7 @@ import { PLATFORM, keepScreenAlive, registerRemoteKeys, exitApp, isBackKey, appl
 import { initDonation, noDonate } from "./donate.js";
 import { runBootSplash } from "./boot.js";
 import { createHud } from "./hud.js";
+import { startAnalytics } from "./analytics.js";
 
 const fontSpec = (px) => `${px}px "${FONT_NAME}", monospace`;
 
@@ -661,6 +662,9 @@ async function init() {
     entitled: Promise.resolve(true),
     onDone: () => { startThemeRotation(); },
   });
+
+  // Cookieless visit counting (analytics.js); a no-op until a token is set.
+  startAnalytics();
 
   // PWA: register the service worker for offline + install support.
   if ("serviceWorker" in navigator && window.isSecureContext) {
