@@ -7,7 +7,14 @@
 // the merge to master: nothing here reaches a visitor until that deploy, so
 // intermediate numbers would only burn cache generations for builds nobody
 // ever fetched.
-const CACHE = "fireside-v13"; // v13 = js/analytics.js (cookieless visit counting) joins the shell; v12 = button spacing as margins, not flex gap (Chromium <84); v11 = boot POST deadline back to 30 s (v10 was 28 s); v9 = small-window layout fixes (phone landscape height fit, two-row theme strip, 15 px rail labels); v8 = the 1.1.0 shell
+//
+// 1.2.0 the same way: v14 was set once on its branch, as v8 was set once on
+// 1.1.0's (6a14bba), and is held there however many commits follow. If
+// master has moved past v13 by the time the branch is merged, the two edits
+// to the line below collide, and the merge takes the next free number.
+// PROVISIONAL (1.2.0, user to decide): the other reading of the rule leaves
+// v13 on the branch and makes the bump by hand in the merge.
+const CACHE = "fireside-v14"; // v14 = the 1.2.0 shell (dancing flames: js/dance.js and js/deck.js join the list; the eight-row POST, its tall stage and the v1.2.0 splash art; the shuffled deck); v13 = js/analytics.js (cookieless visit counting) joins the shell; v12 = button spacing as margins, not flex gap (Chromium <84); v11 = boot POST deadline back to 30 s (v10 was 28 s); v9 = small-window layout fixes (phone landscape height fit, two-row theme strip, 15 px rail labels); v8 = the 1.1.0 shell
 
 const SHELL = [
   "./",
@@ -19,6 +26,13 @@ const SHELL = [
   "js/constants.js",
   "js/palettes.js",
   "js/fire.js",
+  // 1.2.0. main.js imports dance.js: without it here an installed copy has no
+  // module graph offline, so no fire. deck.js is the worklet's deck kept as a
+  // module (a twin of the TV app's, where the file-audio engine imports it);
+  // nothing in this edition imports it yet, and it is listed so that the day
+  // something does, the offline copy already has it.
+  "js/dance.js",
+  "js/deck.js",
   "js/crt.js",
   "js/hud.js",
   "js/audio.js",
