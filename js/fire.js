@@ -1,5 +1,7 @@
 // Ported 1:1 from src/Core/BurningLog.cpp — Doom-style ASCII fire on an
 // 80x32 heat grid, rendered as monospace text with the bordered "log" frame.
+// The simulation half of that file has since moved to src/Core/FireEngine.cpp,
+// which is what stoke() and dance() here are kept in step with.
 
 import { COLS, ROWS, TITLE, OXY_DEFAULT, FUEL_DEFAULT, PARAM_MIN, PARAM_MAX } from "./constants.js";
 
@@ -27,6 +29,16 @@ const HEAT_CHAR = (() => {
 const randInt = (n) => Math.floor(Math.random() * n); // [0, n), mirrors QRandomGenerator::bounded
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+// std::lround: halves round away from zero, where Math.round sends -0.5 to 0.
+// The dance below is a port of FireEngine.cpp and rounds the way it does; the
+// stoke code keeps the Math.round it has always had.
+const lround = (v) => (v < 0 ? -Math.round(-v) : Math.round(v));
+
+// What the fire can be asked to do in time with the sound; see dance(). Same
+// order as FireEngine::Dance and SoundEngine::Cue in the exemplar, and as CUE
+// in audio/fireside-processor.js, which is where a cue's `kind` comes from.
+export const Dance = Object.freeze({ Pop: 0, Beat: 1, Bass: 2, Melody: 3, Snap: 4, Flare: 5 });
 
 // Stoke tuning -- mirrored by kStoke* in src/Core/FireEngine.cpp.
 // A click throws a shower of sparks: STOKE_SPARKS particles fly out of the
@@ -59,6 +71,76 @@ const STOKE_MAX_SPARKS = 420;   // total particles in flight, all clicks
 const STOKE_LOG_ROWS   = 4;     // log art + ember rows under the grid, all hearth
 const STOKE_ASPECT     = 2.2;   // cell width:height, so motion reads isotropic
 
+// Dancing-flames tuning -- mirrored by kPop* / kDance* / kLeap* / kCrack* /
+// kStreak* / kFlare* / kBurst* in src/Core/FireEngine.cpp, value for value and
+// in the same order. The exemplar leads: every figure here was tuned there
+// with the user watching (2026-11-25..27), so retune it there and copy it
+// across -- plus web-ver/js/fire.js, the byte-identical copy of this file.
+//
+// A KillerKard pop's jet of sparks up out of the hearth. They ride the stoke's
+// particles (and its STOKE_LIFE_*, STOKE_RISE, STOKE_DRAG, STOKE_ASPECT, heat
+// and STOKE_MAX_SPARKS), with a hotter, steadier flight.
+const POP_SPARKS_MIN = 2;     // sparks in the faintest pop's jet
+const POP_SPARKS_MAX = 11;    // ... and the loudest snap's
+const POP_SPREAD     = 0.18;  // jet half-angle, radians off vertical
+const POP_REACH_MIN  = 0.90;  // launch-speed scale of the faintest pop
+const POP_REACH_MAX  = 1.45;  // ... and the loudest
+const POP_WIDTH      = 0.8;   // columns the launch point scatters either side
+const POP_SPEED_MIN  = 0.90;  // launch speed, rows per tick -- double the stoke's
+const POP_SPEED_MAX  = 1.60;  //   floor, so even a faint pop clears the flames
+const POP_ENDURE_MIN = 0.65;  // lifetime scale of the faintest pop ...
+const POP_ENDURE_MAX = 0.95;  // ... and the loudest
+const POP_WANDER     = 0.40;  // sideways nudge vs a stoke's, so a jet stays a jet
+const POP_CONTRAST   = 1.6;   // strength exponent: quiet ticks shrink, snaps keep their size
+
+const DANCE_TIP_HEAT  = 150;  // a cell this hot is still flame (the '*' band)
+const LEAP_ROWS       = 7;    // rows the flames leap at full strength
+const LEAP_HEAT       = 235;  // heat at the root of a leap, fading upward
+// The next two and LEAP_BEAT_SCALE are the carols' own leap, which the user
+// rejected on 2026-11-25 ("I do not want a swell either"). Nothing reads them
+// here and nothing reads them in the exemplar; they are kept only so this
+// block stays the exemplar's line for line. Do not build on them.
+const LEAP_BASS_WIDTH = 7;    // columns either side a bass leap spans
+const LEAP_BEAT_WIDTH = 5;    // ditto a plain beat -- narrower read as a spike
+const LEAP_SNAP_WIDTH = 3;    // a KillerKard crack: narrow on purpose -- it streaks
+const CRACK_FROM      = 0.55; // pop amplitude from which a pop cracks (~14%, plus every snap: ~20%)
+const STREAK_FROM     = 0.75; // ... and from which the crack streaks (~3%, plus every snap: ~9%).
+                              //   Streaking ~30% and then ~14% of pops both read as too busy
+const CRACK_FLOOR     = 0.35; // crack size of the quietest pop that cracks; a snap is 1
+const FLARE_FUEL      = 16.0; // fuel a full flare-up adds to the flames while it lasts
+const LEAP_BEAT_SCALE = 0.5;  // a plain beat leaps half as high
+
+// The carols' burst: the shower appears in full on the beat, as if it had
+// already been thrown -- embers spread in a fan above the flame tips -- then
+// drifts outward, floats, cools and winks out. Drawn over the fire, never
+// diffused, so no ember leaves a trail.
+const BURST_BEAT_MIN     = 6;     // embers in the faintest beat's burst
+const BURST_BEAT_MAX     = 18;    // ... and the strongest
+const BURST_BASS_MIN     = 14;    // ditto a bass beat
+const BURST_BASS_MAX     = 40;
+const BURST_BEAT_RADIUS  = 5.0;   // rows the fan reaches above the tips at full strength
+const BURST_BASS_RADIUS  = 9.0;
+const BURST_RADIUS_MIN   = 0.55;  // radius scale of the faintest burst
+const BURST_BEAT_SPREAD  = 0.75;  // fan half-angle, radians off vertical
+const BURST_BASS_SPREAD  = 1.15;
+const BURST_TUNE_MIN     = 4;     // embers in the faintest melody note's burst
+const BURST_TUNE_MAX     = 12;    // ... and the strongest
+const BURST_TUNE_RADIUS  = 4.0;   // rows it reaches above the tips at full strength
+const BURST_TUNE_SPREAD  = 0.55;  // fan half-angle -- narrower than a beat's
+const BURST_CRACK_MIN    = 4;     // embers in the faintest crack's burst (KillerKard)
+const BURST_CRACK_MAX    = 14;    // ... and a full snap's
+const BURST_CRACK_RADIUS = 5.0;   // rows it reaches at full strength
+const BURST_CRACK_SPREAD = 1.00;  // fan half-angle
+const BURST_DRIFT        = 0.25;  // rows per tick each ember keeps moving outward
+const BURST_DRAG         = 0.80;  // velocity kept per tick
+const BURST_FLOAT        = 0.04;  // rise gained per tick
+const BURST_LIFE_MIN     = 4;     // ticks an ember lasts (~0.5 s at TIMER_MS)
+const BURST_LIFE_MAX     = 9;     // (~1.1 s)
+const BURST_PEAK         = 250;   // ember heat at the burst
+const BURST_TAIL         = 60;    // heat just before it winks out
+const BURST_CONTRAST     = 1.6;   // strength exponent: faint beats shrink, accents keep their size
+const BURST_MAX_MOTES    = 240;   // embers alive at once, all bursts
+
 // Log art: one split log stacked on two, bark ≡ with (@ @) end grain, over a
 // glowing ember bed. Both rows are exactly cols-1 (79) characters.
 const LOG_TOP =
@@ -77,6 +159,21 @@ export class Fire {
     for (let x = 0; x < this.cols; x++) this.heat[(this.rows - 1) * this.cols + x] = 255;
     this.embers = this.buildEmbers();
     this.sparks = [];    // live stoke particles; see stoke()
+    // Dancing flames; see dance(). The motes are the embers of the bursts,
+    // and glow is those embers plotted: drawn over the fire, never diffused.
+    this.motes = [];     // live burst embers
+    this.lift = 0;       // KillerKard flare lift, 0..1, set by Dance.Flare
+    this.glow = new Uint8Array(this.cols * this.rows);
+  }
+
+  // A cell's heat as drawn: the fire, or a burst ember over it if hotter.
+  // Everything that draws the grid reads the heat through here (render()
+  // below is the only reader in the app; the CRT samples the painted canvas,
+  // so the embers reach its burn-in with the rest of the frame, as decided
+  // 2026-11-29). Mirrors FireEngine::heatAt().
+  heatAt(row, col) {
+    const i = row * this.cols + col;
+    return this.heat[i] > this.glow[i] ? this.heat[i] : this.glow[i];
   }
 
   // Ember bed under the logs: denser toward the middle; mostly ░/▒ coals in
@@ -104,6 +201,25 @@ export class Fire {
   incrementFuel()   { this.fuel   = Math.min(this.fuel + 1, PARAM_MAX); }
   decrementFuel()   { this.fuel   = Math.max(this.fuel - 1, PARAM_MIN); }
 
+  // Whether stoke(col, row) would do anything at all: the cell is in the
+  // grid, or on the log art and ember bed under it, and at or below the
+  // middle row. Read-only, and it is the test stoke() itself applies, so a
+  // caller that has to decide something BEFORE stoking can never disagree
+  // with the fire about what was in range. The caller is the premium gate
+  // (PLAN-1.2.0.md section 7; main.js onFirePointerDown): a free user's stoke
+  // opens the purchase window, but a press up in the smoke must go on doing
+  // nothing. Mirrors FireEngine::inStokeRange() in src/Core/FireEngine.cpp.
+  inStokeRange(col, row) {
+    // Column cols-1 is never drawn, so it is excluded here too. Clicks on the
+    // log art and ember bed below the grid count as the hearth, which is why
+    // the row bound runs past rows-1: the caller hands over whatever cell the
+    // pointer hit and the reach test lives here.
+    if (col < 0 || col > this.cols - 2) return false;
+    if (row < 0 || row > this.rows - 1 + STOKE_LOG_ROWS) return false;
+
+    return this.strengthAt(row) >= 0;        // above the middle row: no effect
+  }
+
   // Stoke the fire (PLAN-1.1.0.md feature 1): a click bursts the struck cell
   // and throws a shower of sparks out of it. Only the particles are stored --
   // each step() moves them, writes their heat into the grid and cools them,
@@ -117,15 +233,10 @@ export class Fire {
   // middle row nothing happens.
   // Keep in step with FireEngine::stoke() in src/Core/FireEngine.cpp.
   stoke(col, row) {
-    const { cols, rows } = this;
-    // Clicks on the log art and ember bed below the grid count as the hearth,
-    // which is why the row bound runs past rows-1: main.js hands over whatever
-    // cell the pointer hit and the reach test lives here.
-    if (col < 0 || col > cols - 2) return;
-    if (row < 0 || row > rows - 1 + STOKE_LOG_ROWS) return;
+    if (!this.inStokeRange(col, row)) return;
 
+    const { rows } = this;
     const t = this.strengthAt(row);
-    if (t < 0) return;                       // above the middle row: no effect
 
     // A click on the wood is a click on the bottom of the fire.
     const originRow = Math.min(row, rows - 1);
@@ -137,14 +248,10 @@ export class Fire {
     this.flash(col, originRow, reach);
 
     for (let i = 0; i < count; i++) {
-      // Oldest sparks lose their slots, so a burst of clicks can't grow the
-      // list without bound.
-      if (this.sparks.length >= STOKE_MAX_SPARKS) this.sparks.shift();
-
       const ang = Math.random() * Math.PI * 2;
       const spd = (STOKE_SPEED_MIN + Math.random() * (STOKE_SPEED_MAX - STOKE_SPEED_MIN)) * reach;
       const life = STOKE_LIFE_MIN + randInt(STOKE_LIFE_MAX - STOKE_LIFE_MIN + 1);
-      this.sparks.push({
+      this.launch({
         x: col,
         y: originRow,
         // Columns are about half as wide as rows are tall, so the horizontal
@@ -153,7 +260,246 @@ export class Fire {
         vy: Math.sin(ang) * spd - STOKE_LIFT,
         age: 0,
         life: Math.max(2, Math.round(life * endure)),
+        // KillerKard pop sparks only (see jet()); a stoke leaves both at
+        // these defaults, so it behaves exactly as it always has.
+        wander: 1,        // scale on the per-tick sideways nudge
+        lasting: false,   // stay near full heat until late in life
       });
+    }
+  }
+
+  // Append one spark. Oldest sparks lose their slots, so a burst of clicks
+  // (or a loud passage) can't grow the list without bound.
+  launch(s) {
+    if (this.sparks.length >= STOKE_MAX_SPARKS) this.sparks.shift();
+    this.sparks.push(s);
+  }
+
+  // Dancing flames (PLAN-1.2.0.md section 1) -- the fire moving in time with
+  // the audio. This is the fire's half of the dance; the synth that is
+  // playing decides when and where (the worklet's cueSparks(), delivered by
+  // dance.js at the moment each sound is heard). `across` is 0 at the left
+  // edge of the grid and 1 at the right, `strength` 0..1 scales how much, and
+  // each kind moves the fire its own way:
+  //
+  //   Pop    (KillerKard) a narrow jet of sparks up out of the hearth --
+  //          random pops hide any lag, and the sparks are the crackle made
+  //          visible.
+  //   Beat   (carols) a burst of embers that appears in full above the flame
+  //          tips, already spread in a fan, then drifts and winks out.
+  //   Bass   (carols) a bigger, wider burst.
+  //   Melody (carols) a smaller, narrower burst on each note of the tune,
+  //          placed by its pitch, so the showers walk with the melody.
+  //   Snap   (KillerKard) a loud crack. Every Pop at CRACK_FROM or louder
+  //          cracks too, sized by how loud: the pop's jet and a burst of
+  //          embers. The loudest (STREAK_FROM) and every snap also streak --
+  //          a leap, which the diffusion pass drags up (rejected on the
+  //          carols, chosen here) -- and their burst sprays from the top of
+  //          the streak.
+  //   Flare  (KillerKard) a flare-up: the whole fire gets up to FLARE_FUEL
+  //          more fuel, following the flare's own surge and fade. `strength`
+  //          is the lift until the next Flare says otherwise (0 = settled).
+  //
+  // The carols get no flying sparks (user, 2026-11-25). A spark from the
+  // bottom row is invisible inside fire that is already that hot and only
+  // shows once it clears the tips, several frames after the beat; launching
+  // from the tips put it on the beat but read as bottle rockets; fast hot
+  // sparks in a narrow jet drew long vertical streaks, and so did the flames'
+  // own swell (a leap of heat written into the grid, which the diffusion pass
+  // carries straight up). So a beat is a burst of embers drawn over the fire,
+  // never into it. Do not bring any of the four back.
+  //
+  // Returns true when the cue changed what is on screen right now (a burst
+  // was plotted, a streak written), so the caller repaints at once and the
+  // beat shows on the beat rather than on the next fire tick. A jet alone and
+  // a Flare return false: neither shows before the next tick moves the fire,
+  // and a page repaint here is a whole canvas pass, not Qt's coalesced
+  // update(). That return value is the one thing FireEngine::dance() lacks;
+  // everything else is kept in step with it.
+  dance(kind, across, strength) {
+    const t      = clamp(strength, 0, 1);
+    const center = clamp(across, 0, 1) * (this.cols - 2);
+
+    switch (kind) {
+      case Dance.Pop:
+      case Dance.Snap: {
+        // Every pop throws its jet. A loud one -- not only the synth's rare
+        // snaps -- also cracks: you hear it, so you see it, the moment it
+        // sounds (the jet only shows once it clears the flames).
+        this.jet(center, t);
+        const snap = kind === Dance.Snap;
+        if (!snap && t < CRACK_FROM) return false;
+        this.crack(center,
+                   CRACK_FLOOR + (1 - CRACK_FLOOR) * clamp((t - CRACK_FROM) / (1 - CRACK_FROM), 0, 1),
+                   snap || t >= STREAK_FROM);
+        return true;
+      }
+      case Dance.Flare:
+        this.lift = t;
+        return false;
+      case Dance.Beat:
+      case Dance.Bass:
+      case Dance.Melody:
+        this.burst(kind, center, t, 0);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  // A pop's jet of sparks up out of the hearth.
+  jet(center, t) {
+    const { cols, rows } = this;
+    const count  = lround(POP_SPARKS_MIN + Math.pow(t, POP_CONTRAST) * (POP_SPARKS_MAX - POP_SPARKS_MIN));
+    const reach  = POP_REACH_MIN  + t * (POP_REACH_MAX  - POP_REACH_MIN);
+    const endure = POP_ENDURE_MIN + t * (POP_ENDURE_MAX - POP_ENDURE_MIN);
+
+    for (let i = 0; i < count; i++) {
+      const ang  = -Math.PI / 2 + (Math.random() * 2 - 1) * POP_SPREAD;
+      const spd  = (POP_SPEED_MIN + Math.random() * (POP_SPEED_MAX - POP_SPEED_MIN)) * reach;
+      const life = STOKE_LIFE_MIN + randInt(STOKE_LIFE_MAX - STOKE_LIFE_MIN + 1);
+      this.launch({
+        x: clamp(center + (Math.random() * 2 - 1) * POP_WIDTH, 0, cols - 2),
+        y: rows - 1,               // out of the hearth
+        vx: Math.cos(ang) * spd * STOKE_ASPECT,
+        vy: Math.sin(ang) * spd,
+        age: 0,
+        life: Math.max(2, lround(life * endure)),
+        wander: POP_WANDER,
+        lasting: true,
+      });
+    }
+  }
+
+  // The topmost still-burning row around a column (the bottom row when
+  // nothing is). Three columns are read and the highest kept, so one cold gap
+  // in a flame doesn't sink the tip. It reads the fire alone, never the glow:
+  // a burst must not stand on the embers of the one before it.
+  flameTip(col) {
+    const { cols, rows, heat } = this;
+    let tip = rows - 1;
+    for (let c = Math.max(0, col - 1); c <= Math.min(cols - 2, col + 1); c++) {
+      for (let y = 0; y < tip; y++) {
+        if (heat[y * cols + c] >= DANCE_TIP_HEAT) {
+          tip = y;
+          break;
+        }
+      }
+    }
+    return tip;
+  }
+
+  // A loud KillerKard pop, seen as it is heard: a burst of embers, and with
+  // `streak` a streak of flame shooting up from the tips under it (a leap,
+  // which the diffusion pass drags up), the burst spraying from its top.
+  // `size` 0..1.
+  crack(center, size, streak) {
+    if (streak) this.leap(center, size, LEAP_SNAP_WIDTH);
+    this.burst(Dance.Snap, center, size, streak ? LEAP_ROWS * size : 0);
+  }
+
+  // A burst of embers, in full: placed where a shower thrown from the flame
+  // tips at `center` (raised by `raise` rows) would already be, spread
+  // through a fan above them (more toward the rim than the middle), each
+  // still drifting outward. Plotted at once so the beat shows on the beat.
+  // `kind` is Beat, Bass or Melody, or Snap for a crack's.
+  burst(kind, center, strength, raise) {
+    const { cols } = this;
+    const bass   = kind === Dance.Bass;
+    const tune   = kind === Dance.Melody;
+    const crack  = kind === Dance.Snap;
+    const lo     = bass ? BURST_BASS_MIN    : tune ? BURST_TUNE_MIN    : crack ? BURST_CRACK_MIN    : BURST_BEAT_MIN;
+    const hi     = bass ? BURST_BASS_MAX    : tune ? BURST_TUNE_MAX    : crack ? BURST_CRACK_MAX    : BURST_BEAT_MAX;
+    const spread = bass ? BURST_BASS_SPREAD : tune ? BURST_TUNE_SPREAD : crack ? BURST_CRACK_SPREAD : BURST_BEAT_SPREAD;
+    const radius = (bass ? BURST_BASS_RADIUS : tune ? BURST_TUNE_RADIUS : crack ? BURST_CRACK_RADIUS : BURST_BEAT_RADIUS)
+                 * (BURST_RADIUS_MIN + (1 - BURST_RADIUS_MIN) * strength);
+    const count  = lround(lo + Math.pow(strength, BURST_CONTRAST) * (hi - lo));
+    const tip    = this.flameTip(lround(center)) - raise;
+
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.random() * 2 - 1) * spread;          // 0 = straight up
+      const r   = radius * (0.35 + 0.65 * Math.sqrt(Math.random()));
+
+      const m = {
+        x: center + Math.sin(ang) * r * STOKE_ASPECT,
+        y: tip - Math.cos(ang) * r,
+        vx: Math.sin(ang) * BURST_DRIFT * STOKE_ASPECT,
+        vy: -Math.cos(ang) * BURST_DRIFT,
+        age: 0,
+        life: BURST_LIFE_MIN + randInt(BURST_LIFE_MAX - BURST_LIFE_MIN + 1),
+        peak: lround(BURST_PEAK * (0.80 + 0.20 * Math.random())),   // heat at the burst, fading to BURST_TAIL
+      };
+      if (m.y < 0 || m.x < 0 || m.x > cols - 2) continue;
+
+      if (this.motes.length >= BURST_MAX_MOTES) this.motes.shift();
+      this.motes.push(m);
+    }
+    this.plotMotes();
+  }
+
+  // Drift, drag, a little float, age; then re-plot. No random draws, so a
+  // fire with no cue arriving steps exactly as it did before the dance.
+  stepMotes() {
+    const edge = this.cols - 1.5;
+    let kept = 0;
+    for (let i = 0; i < this.motes.length; i++) {
+      const m = this.motes[i];
+      m.x  += m.vx;
+      m.y  += m.vy;
+      m.vx *= BURST_DRAG;
+      m.vy  = m.vy * BURST_DRAG - BURST_FLOAT;
+      m.age++;
+      if (m.age >= m.life || m.y < -0.5 || m.x < -0.5 || m.x > edge) continue;
+      this.motes[kept++] = m;
+    }
+    this.motes.length = kept;
+    this.plotMotes();
+  }
+
+  // One cell per ember, fading over its life (slowly at first, so it reads as
+  // a lit ember rather than a dimming dot), into the glow grid -- never into
+  // the heat grid, where the diffusion pass would carry it straight up into a
+  // trail a dozen rows tall. That is the fix for the streaks the carols'
+  // first cuts drew.
+  plotMotes() {
+    const { cols, rows, glow } = this;
+    glow.fill(0);
+    for (let i = 0; i < this.motes.length; i++) {
+      const m = this.motes[i];
+      const x = lround(m.x);
+      const y = lround(m.y);
+      if (x < 0 || x > cols - 2 || y < 0 || y > rows - 1) continue;
+      const f     = m.age / m.life;
+      const value = Math.max(BURST_TAIL, lround(m.peak * (1 - f * f)));
+      const c = y * cols + x;
+      if (glow[c] < value) glow[c] = value;
+    }
+  }
+
+  // The flames jump: above each column's tip, write a tongue of heat that is
+  // tallest at `center` and tapers to nothing halfWidth columns out. Heat is
+  // only raised. The ordinary diffusion pass then carries it up and cools it,
+  // so the leap licks upward and dies on its own -- into a streak, which is
+  // why only a KillerKard crack calls this (see dance()).
+  leap(center, strength, halfWidth) {
+    const { cols, heat } = this;
+    const mid = lround(center);
+    for (let dx = -halfWidth; dx <= halfWidth; dx++) {
+      const c = mid + dx;
+      if (c < 0 || c > cols - 2) continue;
+
+      // A rounded (raised-cosine) swell, not a linear peak: a peak drew a
+      // one-column spike that read as a streak.
+      const fall  = 0.5 + 0.5 * Math.cos(Math.PI * dx / (halfWidth + 1));
+      const reach = lround(LEAP_ROWS * strength * fall);
+      const tip   = this.flameTip(c);
+      for (let k = 0; k < reach; k++) {
+        const y = tip - 1 - k;
+        if (y < 0) break;
+        const value = lround(LEAP_HEAT * (1 - 0.45 * k / reach) * (0.7 + 0.3 * fall));
+        const i = y * cols + c;
+        if (heat[i] < value) heat[i] = value;
+      }
     }
   }
 
@@ -199,7 +545,12 @@ export class Fire {
     const x = Math.round(s.x);
     const y = Math.round(s.y);
     if (y < 0 || y > rows - 1) return;
-    const value = Math.max(STOKE_TAIL, Math.round(STOKE_PEAK * (1 - s.age / s.life)));
+    // A stoke spark cools linearly. A pop's spark holds its heat and fades
+    // only near the end, so it is still bright when it clears the flame tips
+    // -- below them it is lost in fire that is already that hot.
+    const f = s.age / s.life;
+    const cooled = s.lasting ? 1 - f * f * f : 1 - f;
+    const value = Math.max(STOKE_TAIL, Math.round(STOKE_PEAK * cooled));
     const halo = Math.round(value * STOKE_HALO);
     for (let dx = -1; dx <= 1; dx++) {
       const cx = x + dx;
@@ -217,7 +568,7 @@ export class Fire {
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const s = this.sparks[i];
       s.vy -= STOKE_RISE;                                    // hot air climbs
-      s.vx = s.vx * STOKE_DRAG + (Math.random() - 0.5) * STOKE_JITTER * STOKE_ASPECT;
+      s.vx = s.vx * STOKE_DRAG + (Math.random() - 0.5) * STOKE_JITTER * STOKE_ASPECT * s.wander;
       s.vy *= STOKE_DRAG;
       s.x += s.vx;
       s.y += s.vy;
@@ -230,7 +581,9 @@ export class Fire {
     }
   }
 
-  // One fire frame: re-seed the bottom row, propagate upward with drift + cooling.
+  // One fire frame: re-seed the bottom row, propagate upward with drift +
+  // cooling, then the sparks, the burst embers and the ember bed, in
+  // FireEngine::tick()'s order.
   step() {
     const { cols, rows, heat } = this;
 
@@ -239,9 +592,14 @@ export class Fire {
       heat[(rows - 1) * cols + x] = Math.max(0, 255 - decay);
     }
 
+    // A KillerKard flare-up's lift is extra fuel while it lasts: less drift
+    // and cooling, so the whole fire stands taller, then settles. With no
+    // flare the lift is 0 and this is this.fuel itself.
+    const fuel = Math.min(255, this.fuel + lround(this.lift * FLARE_FUEL));
+
     for (let y = 0; y < rows - 1; y++) {
       for (let x = 0; x < cols; x++) {
-        const drift = randInt(256 - this.fuel);
+        const drift = randInt(256 - fuel);
         const srcX = (((x - drift + 1) % cols) + cols) % cols;
         const below = heat[(y + 1) * cols + srcX];
         heat[y * cols + x] = Math.max(0, below - drift);
@@ -249,6 +607,7 @@ export class Fire {
     }
 
     this.stepSparks();
+    this.stepMotes();
 
     // Ember flicker — a few coals wander in heat each frame; occasionally a
     // glyph re-rolls so the bed shimmers without changing its silhouette.
@@ -268,7 +627,7 @@ export class Fire {
   render(ctx, palette, L) {
     const { cw, ch, ascent, borderX, borderY, fireX, fireY,
             rightBorderX, bottomBorderY, innerW, innerRows } = L;
-    const { cols, rows, heat } = this;
+    const { cols, rows } = this;
     const text = palette.text;
 
     // Background
@@ -301,12 +660,13 @@ export class Fire {
     ctx.fillText("╝", rightBorderX, bottomBorderY + ascent);
 
     // --- Fire grid (char-by-char, integer positions; matches cols-1 native bound) ---
+    // heatAt(), not the heat grid: a burst's embers are drawn over the fire.
     const table = palette.table;
     let lastColor = null;
     for (let y = 0; y < rows; y++) {
       const baseY = fireY + y * ch + ascent;
       for (let x = 0; x < cols - 1; x++) {
-        const h = heat[y * cols + x];
+        const h = this.heatAt(y, x);
         const glyph = HEAT_CHAR[h];
         if (glyph === " ") continue;
         const color = table[h];
