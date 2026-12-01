@@ -497,10 +497,11 @@ function toggleFullscreen() {
 }
 
 // --- Stoke the fire --------------------------------------------------------
-// Click/tap inside the fire grid drops a hot blob that flares and rises with
-// the next tick (PLAN-1.1.0.md #1). The canvas backing store is sized to the
-// window while the CSS box is pinned to 1920x1080, so the hit has to be
-// scaled through the element's rendered rect rather than read from clientX.
+// Click/tap in the lower half of the fire throws a shower of sparks out of
+// the struck cell (fire.js stoke(); PLAN-1.1.0.md #1). The canvas backing
+// store is sized to the window and its CSS box to the viewport (style.css
+// #fire: 100% by 100%), and the hit is scaled through the element's
+// rendered rect rather than read straight from clientX.
 //
 // FREE HERE (1.2.0). In the TV app, stoking the fire went behind the purchase
 // together with the dancing flames (user decision 2026-11-29): a free user's
