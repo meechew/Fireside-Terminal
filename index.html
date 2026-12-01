@@ -46,12 +46,37 @@
        splash.png is the BACKDROP only (version + copyright line, wordmark,
        rule, embers): it is markup, so it paints before any JS runs, which is
        what keeps the first frame from being black while the module graph and
-       the DOS font load. The POST lines and the closing line are drawn live
-       into the two divs, on a 1920x1080 stage scaled to fit so they land on
-       the same pixel grid the art was baked on. -->
+       the DOS font load. The POST lines, the closing line and the
+       strike-a-key prompt are drawn live into the three divs, on a 1920x1080
+       stage scaled to fit so they land on the same pixel grid the art was
+       baked on.
+
+       #splash-tall-art is the backdrop of the TALL stage an upright phone
+       gets instead (1.2.0; js/boot.js picks the stage, css/style.css
+       "#splash.tall" lays it out). It is the same splash.png seen through
+       eight windows, each .splash-cut showing one piece of the wide art at a
+       new place, so it is markup too and waits on no font: it is on screen
+       the moment boot.js has sized the stage (until then the stylesheet
+       keeps an upright window's stage out of sight, since at scale 1 it
+       would be a slice of the wide art). Hidden on the wide stage. The
+       three live divs are shared by both. -->
   <div id="splash">
     <div id="splash-stage">
       <img id="splash-art" src="splash.png" alt="">
+      <div id="splash-tall-art">
+        <div class="splash-cut" id="splash-cut-bios"></div>
+        <div class="splash-cut" id="splash-cut-legal"></div>
+        <div class="splash-cut" id="splash-cut-cpu"></div>
+        <div class="splash-cut" id="splash-cut-clock"></div>
+        <div id="splash-mark">
+          <div id="splash-mark-art">
+            <div class="splash-cut" id="splash-cut-fireside"></div>
+            <div class="splash-cut" id="splash-cut-terminal"></div>
+            <div class="splash-cut" id="splash-cut-hearth"></div>
+          </div>
+        </div>
+        <div class="splash-cut" id="splash-cut-id"></div>
+      </div>
       <div id="splash-post"></div>
       <div id="splash-final"></div>
       <div id="splash-prompt"></div>

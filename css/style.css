@@ -213,13 +213,22 @@ body.portrait.strip-wrap #right {
   line-height: 40px;
   color: rgb(160, 160, 150);
 }
-/* The closing line, centered under the wordmark on the row the art used to
-   bake "STOKING THE FIRE ..." into (centered on y=942), in that line's own
-   dimmer, warmer tone. */
+/* The closing line, centered under the wordmark, in the dimmer, warmer tone
+   of the "STOKING THE FIRE ..." line the art used to bake there. Through
+   1.1.x it sat on that line's own row (centered on y=942). 1.2.0 moved the
+   wordmark block 40px down the art, and this line and the prompt came up
+   20px to meet it: this one is centered on y=922, the prompt on y=992.
+   That puts this line's ink 62px under the embers (the last POST row's is
+   63 above the wordmark). The baked ID string stays in its corner, centered
+   on y=1052, 21px off the bottom edge (user 2026-11-30). The 20 was this
+   session's pick and the user has seen it ("everything else looks good").
+   Mirrors kSplashFinalY / kSplashPromptY in src/Frontend/AppLayout.cpp;
+   the tall stage places these lines from its own bottom edge and is
+   unchanged. */
 #splash-final {
   left: 0;
   right: 0;
-  top: 922px;
+  top: 902px;
   text-align: center;
   font-size: 28px;
   line-height: 40px;
@@ -247,7 +256,7 @@ body.portrait.strip-wrap #right {
   position: absolute;
   left: 0;
   right: 0;
-  top: 992px;
+  top: 972px;
   text-align: center;
   font-family: "Less Perfect DOS VGA", monospace;
   white-space: pre;
@@ -264,6 +273,224 @@ body.portrait.strip-wrap #right {
 .splash-cursor { animation: splash-blink 1s step-end infinite; }
 .splash-count  { filter: blur(0.9px); }
 @keyframes splash-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+/* --- The tall POST (1.2.0, PLAN-1.2.0.md section 2): a FIRST CUT ----------
+   An upright phone gets a second stage in place of the 1920x1080 one, which
+   at a phone's width is a band of 5 px text. js/boot.js decides (isTall():
+   upright and under 860 px wide, the layout's own portrait rule), adds
+   `tall` to #splash and scales the stage; everything about WHERE things sit
+   is here. Nothing above this line changes, and nothing below reaches a
+   landscape window (it all hangs off the class, or off the one upright-only
+   media query), so every landscape screen is laid out by the rules it
+   always was. The beat list does not know this exists.
+
+   THE STAGE is 700 design px wide (boot.js TALL_W: 50 cells of the same
+   28 px / 40 px type, 46 for the longest POST row and 2 of margin either
+   side) and as tall as the screen makes it (--splash-tall-h, never under
+   boot.js TALL_MIN_H = 1200). Three groups, so that one layout serves a
+   9:19.5 phone and a 3:4 window alike:
+
+     hung from the top       BIOS line and its (C), the system line and its
+                             clock, then the eight POST rows
+     floated in the middle   FIRESIDE over TERMINAL, the EST. 1986 rule, the
+                             embers
+     stood on the bottom     PREHEATING THE COALS, the prompt, the ID string
+
+   The least height, which is where TALL_MIN_H comes from (design px):
+     503  the top group, to the bottom of the last row's ink (its cursor)
+    + 44  clear above the wordmark's letters (the wide stage leaves 63)
+    + 457 FIRESIDE's letter tops to the embers' lower edge
+    + 44  clear under the embers
+    + 152 the closing line's ink top to the bottom edge
+    = 1200. Change a number here and that sum, and boot.js, move with it.
+
+   PROVISIONAL (1.2.0, user to decide): THE BACKDROP IS THE WIDE ART, RE-CUT.
+   The tall stage shows the one app/splash.png through eight windows
+   (.splash-cut, a sprite sheet in effect): the BIOS line cut in two at the
+   gap before its "(C)", the system line cut in two before "Yule Clock", the
+   wordmark cut between its two words and stacked, the middle 700 px of the
+   rule and of the embers, and the ID string. Why this and not the two
+   options the plan named:
+     - It is markup and one image the page already has, so it paints with
+       the first frame and needs no font, which is the whole reason the wide
+       backdrop is baked (boot.js header). Nothing new ships, and nothing
+       new has to be stamped at a version bump: the version is read through
+       the window off the art scripts/render-splash-version.mjs already
+       stamps.
+     - The pieces are shown 1:1 in design px, so the baked lines are the
+       same 28 px type as the live rows under them, on the same cell grid.
+     - A SECOND BAKED IMAGE (the alternative not taken) would cost a second
+       PNG in every package and in the PWA, a second thing for the stamping
+       script to compose and re-stamp, and still not fit: phones run from
+       9:20 to 3:4, so one tall picture letterboxes on most of them unless
+       it is cut into bands, which is this. What it would buy is a wordmark
+       redrawn for the shape instead of re-cut (one halo around both words,
+       embers the full width).
+     - LIVE TEXT (the other alternative) cannot draw the wordmark, which is
+       art and not a font, and everything else it drew would wait on the
+       DOS font (font-display: block): a first frame with no version line.
+       The version would also need a new home in markup or script.
+   What it costs: the cuts sit at fixed columns of lines that script stamps
+   (its LINES table). A version string one character longer still reads,
+   its "(C)" a cell to the right; past that the two BIOS windows move. And
+   the wordmark's glow is cut where the words were side by side, which the
+   fade below hides.
+   The other four POST copies: the Qt exemplar and Roku are fixed 16:9 and
+   need nothing. web-ver/ takes boot.js as a copy, these rules and the
+   #splash-tall-art markup; its splash.png comes from the same script.
+   tvos/Sources/SplashScreen.swift (Apple TV, iPad, iPhone) would draw the
+   same eight source rectangles out of its own copy of the art at the same
+   places, with boot.js's three TALL_* numbers.
+
+   SAFE AREAS: the four insets go on #splash as padding, so the stage is
+   centered in what is left and boot.js (safeBox()) reads the same padding
+   back to size it. Tall only; the wide stage is unchanged. */
+#splash-tall-art { display: none; }
+
+/* An upright window, before any script has run: the stage is still the wide
+   one at scale 1, which on a phone is a 390 px slice out of the middle of
+   the art. Keep it out of sight until boot.js has picked a stage and sized
+   it (fitSplash() sets `fitted`, as the module graph loads). Black for a
+   moment, then the right picture, instead of the wrong one first. Upright
+   only, and deliberately not the tall trigger itself: the 860 lives in
+   boot.js and main.js and nowhere else, and an upright tablet wide enough to
+   keep the wide stage is sliced before the fit just as a phone is. A
+   landscape window (every TV) never matches, so its art paints before any
+   script runs, exactly as before (the boot.js header says why that must
+   stay so). If the scripts never run at all, an upright window stays black
+   until the index.html watchdog clears the splash at 35 s, where it used to
+   show the slice for as long. */
+@media (orientation: portrait) {
+  #splash:not(.fitted) #splash-stage { visibility: hidden; }
+}
+
+#splash.tall {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+           env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+#splash.tall #splash-stage {
+  width: 700px;
+  height: var(--splash-tall-h, 1200px);
+}
+#splash.tall #splash-art      { display: none; }
+#splash.tall #splash-tall-art { display: block; }
+
+/* One window onto the wide art. background-position is minus the piece's
+   place in splash.png; the image is never scaled here (the stage is), so a
+   design px is an art px. */
+.splash-cut {
+  position: absolute;
+  background-image: url("../splash.png");
+  background-repeat: no-repeat;
+}
+
+/* The four text pieces. Each band is 30 px tall around its line, as the
+   stamping script erases them, and starts 4 px left of the text (x = 96 in
+   the art, 28 here: two cells). The rows are centered on y = 48, 88, 130
+   and 170: the art's own 42 px between the BIOS line and the system line,
+   40 inside each pair, and 40 on to the first POST row at 210, so the block
+   reads as one, as it does on the wide stage.
+     piece    says                                       art x, y    w
+     bios     FIRESIDE BIOS vX.Y.Z                         92,  80   312
+     legal    (C) 2026 Colorful River Holdings LLC        414,  80   524
+     cpu      Main Log Processor : Colorful River 80T88    92, 122   584
+     clock    Yule Clock : 4.77 Mlog/s                    736, 122   344 */
+#splash-cut-bios  { left: 24px; top:  33px; width: 312px; height: 30px; background-position:  -92px  -80px; }
+#splash-cut-legal { left: 24px; top:  73px; width: 524px; height: 30px; background-position: -414px  -80px; }
+#splash-cut-cpu   { left: 24px; top: 115px; width: 584px; height: 30px; background-position:  -92px -122px; }
+#splash-cut-clock { left: 24px; top: 155px; width: 344px; height: 30px; background-position: -736px -122px; }
+
+/* The live rows: the wide stage's type, two cells in from the left, first
+   row centered on y = 210 and the eighth on 490. */
+#splash.tall #splash-post {
+  left: 28px;
+  top: 190px;
+}
+
+/* The wordmark group floats in whatever the screen leaves between the rows
+   (503) and the closing line (152 from the bottom). #splash-mark is that
+   gap; #splash-mark-art is the 632 px of re-cut art, centered in it by its
+   INK, not its box: the negative margins take the glow above FIRESIDE's
+   letters (104 px) and under the embers (71 px) out of the centering, so
+   the letters and the embers sit evenly between the two text groups and
+   the glow is free to fall across the gap, under the text, as it does on
+   the wide stage.
+     piece     shows                           art x, y     w    h   top
+     fireside  FIRESIDE and its glow           272, 430   700  234     0
+     terminal  TERMINAL and its glow           952, 498   700  208   210
+     hearth    EST. 1986 rule, the embers      610, 682   700  238   394
+   (Art y is 40 more than it was through 1.1.x: 1.2.0 moved the wordmark
+   block one POST pitch down the wide art, WORDMARK_TOP in
+   scripts/render-splash-version.mjs. The pieces are the same pixels, so
+   nothing on this stage moved.)
+   Each word is centered (its letters are 591 and 582 px wide), with 48 px
+   between the two rows of letters. The glow is what makes a cut show: it
+   is rgb(50,20,4) beside the letters and falls off over about 100 px, so
+   two pieces laid edge to edge meet at slightly different near-blacks, and
+   on an OLED that is a line. So each piece overlaps the one above it by
+   24 px and comes in through a 24 px feather (the mask, below): across the
+   seam one piece's glow turns into the next one's. The seams are also put
+   where the two sides nearly agree already: midway between the two words,
+   24 px from each, the upper glow is rgb(44,18,4) and the lower
+   rgb(43,18,4); under TERMINAL it is at art y = 654, where the glow is
+   down to about rgb(15,6,1), 16 px above the rule. */
+#splash-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 503px;
+  bottom: 152px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+#splash-mark-art {
+  position: relative;
+  flex: 0 0 auto;
+  height: 632px;
+  margin: -104px 0 -71px;
+}
+#splash-cut-fireside { left: 0; top:   0;    width: 700px; height: 234px; background-position: -272px -430px; }
+#splash-cut-terminal { left: 0; top: 210px;  width: 700px; height: 208px; background-position: -952px -498px; }
+#splash-cut-hearth   { left: 0; top: 394px;  width: 700px; height: 238px; background-position: -610px -682px; }
+/* The feather. Prefixed first: Android's WebView took the unprefixed
+   property only in Chromium 120, and every engine that can be tall knows one
+   of the two. */
+#splash-cut-terminal,
+#splash-cut-hearth {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0, #000 24px);
+          mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0, #000 24px);
+}
+/* Every one of those three is cut through something at its sides: the glow
+   between the two words, the rule, the ember strip. A 40 px fade to black
+   at either edge turns each cut into a falling-off, the same on both sides
+   of a centered word (its letters start 55 px in). */
+#splash-mark-art::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(to right,
+    #000 0, rgba(0, 0, 0, 0) 40px, rgba(0, 0, 0, 0) 660px, #000 700px);
+}
+
+/* The bottom group, measured up from the stage's lower edge: the closing
+   line centered 138 px up, the prompt 78, the ID string 28 (the wide stage
+   had them 138, 68 and 28 from its own through 1.1.x and has them 158, 88
+   and 28 since 1.2.0 raised the first two; the prompt gets 10 px more air
+   here because a thumb is coming for it). The ID string keeps the corner it
+   has always had: art 92, 1037, 454 x 30. */
+#splash.tall #splash-final {
+  top: auto;
+  bottom: 118px;
+}
+#splash.tall #splash-prompt {
+  top: auto;
+  bottom: 58px;
+}
+#splash-cut-id { left: 24px; bottom: 13px; width: 454px; height: 30px; background-position: -92px -1037px; }
 
 /* Donation pop-up (exit intent) — terminal-styled modal. All colors come
    inline from the active palette (set in donate.js). */
