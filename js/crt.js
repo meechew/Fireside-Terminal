@@ -229,7 +229,26 @@ export class Crt {
     this.gridCtx.putImageData(img, 0, 0);
   }
 
-  render() {
+  // One composite of the whole pipeline onto the CRT canvas.
+  //
+  // `expose` says whether this call is also one tick of the tube's exposure.
+  // The fire tick's is (and so is every caller that passes nothing: enable,
+  // resize). A dance cue's repaint passes false: it has to PRESENT the frame
+  // at once, or the burst would sit unseen under this canvas until the next
+  // tick, but it is not a tick. BURN_ALPHA is worked out for one fold per
+  // TIMER_MS, and until the 1.2.0 review every call folded: while the fire
+  // danced the accumulator was exposed about a third more often than designed
+  // (1286 folds for 960 ticks over two carols), its 20 s time constant ran at
+  // about 15 s, and a burst's first frame was folded twice. The exemplar
+  // never did that: CrtOverlayGL::updateBurn() runs in paintGL, which only
+  // the overlay's own kGlowIntervalMs timer asks for, and a cue's repaint is
+  // BurningLog's and does not reach it. So this is the web catching up with
+  // the exemplar, not a change to carry back to it.
+  //
+  // The bursts still reach the burn-in, which is wanted (user, 2026-11-29: a
+  // blob mid-hearth "makes it more noticeable"): an ember lives four to nine
+  // ticks, and every one of those ticks folds it in.
+  render(expose) {
     const ctx = this.ctx;
     const W = this.crt.width;
     const H = this.crt.height;
@@ -242,13 +261,15 @@ export class Crt {
 
     // Fold the current frame into the long-exposure accumulator. The first
     // frame after enable/resize primes the buffer outright so the burn-in
-    // doesn't fade up from black.
-    const h = this.historyCtx;
-    h.globalCompositeOperation = "source-over";
-    h.globalAlpha = this.primed ? BURN_ALPHA : 1;
-    h.drawImage(this.fire, 0, 0, W, H);
-    h.globalAlpha = 1;
-    this.primed = true;
+    // doesn't fade up from black, whoever asked for it.
+    if (expose !== false || !this.primed) {
+      const h = this.historyCtx;
+      h.globalCompositeOperation = "source-over";
+      h.globalAlpha = this.primed ? BURN_ALPHA : 1;
+      h.drawImage(this.fire, 0, 0, W, H);
+      h.globalAlpha = 1;
+      this.primed = true;
+    }
 
     // Soften the accumulated exposure slightly (phosphor spread) — a
     // half-res bounce with bilinear sampling, no offsets: the afterimage
