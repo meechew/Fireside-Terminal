@@ -64,11 +64,16 @@ export function isBackKey() {
 //
 // PROVISIONAL (1.2.0, user to decide): 40 ms, unmeasured. It is the TV app's
 // figure for a desktop browser old enough to need one, the nearest thing
-// that app has to this edition; which browsers take this path here has not
-// been established. Set on the low side on purpose, as the app's are: a
-// burst that comes a little before its beat still reads as on the beat, one
-// that trails it reads as late. RAISE it if the dance leads the beat, LOWER
-// it if it trails. A constant cannot see Bluetooth earbuds or a soundbar.
+// that app has to this edition. Which browsers take this path here, by the
+// compatibility tables (MDN and web.dev, read 2026-12-01; no such browser
+// was run): Safari before 18.4 (so an iPhone or iPad not yet on iOS 18.4,
+// March 2025, whatever browser it runs), Chrome and Edge before 102,
+// Firefox before 70. So on this edition the figure is mostly an older
+// iPhone's, and an iPhone's speaker is the first place to measure it. Set
+// on the low side on purpose, as the app's are: a burst that comes a little
+// before its beat still reads as on the beat, one that trails it reads as
+// late. RAISE it if the dance leads the beat, LOWER it if it trails. A
+// constant cannot see Bluetooth earbuds or a soundbar.
 const DANCE_LATENCY_FALLBACK_MS = 40;
 
 export function danceLatencyFallbackMs() {
