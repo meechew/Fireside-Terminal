@@ -18,6 +18,8 @@ A cozy ASCII fireplace for your screen — a retro terminal-style fire animation
 
 The side panels also work by mouse/touch: oxygen and fuel tweak the fire's shape, the right panel switches color palettes.
 
+With sound on, the fire dances to what is playing: bursts of embers on the beat and on the tune of a carol, sparks and flare-ups with the Killer Kard crackle. There is no button for it. It follows your system's reduce-motion setting: with reduced motion on, the fire burns as before and does not dance.
+
 ## Development
 
 Static site — no build step. Serve the repo root and open it:
