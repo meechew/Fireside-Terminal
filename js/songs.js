@@ -6,7 +6,7 @@ export const KREST = -128;
 
 export const SONGS = [
   {
-    name: "Jingle Bells", bpm: 132, loops: 1,
+    name: "Jingle Bells", bpm: 132, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE25, volume: 14, decay: 0, notes: [
         [-128,96], [7,3], [-128,1], [7,3], [-128,1], [7,8], [5,4], [3,4], [2,4], [0,4], [-2,4], [7,4],
@@ -337,7 +337,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "We Wish You a Merry Christmas", bpm: 140, loops: 7,
+    name: "We Wish You a Merry Christmas", bpm: 140, loops: 7, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [-7,4], [-2,4], [-2,2], [0,2], [-2,2], [-3,2], [-5,4], [-5,4], [-5,4], [0,4], [0,2], [2,2],
@@ -373,7 +373,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Deck the Halls", bpm: 132, loops: 1,
+    name: "Deck the Halls", bpm: 132, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 13, decay: 0, notes: [
         [-128,128], [-2,6], [-4,2], [-5,4], [-7,4], [-9,4], [-7,4], [-5,4], [-9,4], [-7,2], [-5,2], [-4,2],
@@ -537,7 +537,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "O Tannenbaum", bpm: 140, loops: 10,
+    name: "O Tannenbaum", bpm: 140, loops: 10, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [-7,4], [-2,3], [-2,1], [-2,4], [0,4], [2,3], [2,1], [2,6], [2,2], [0,2], [2,2], [3,4],
@@ -561,7 +561,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Joy to the World", bpm: 108, loops: 1,
+    name: "Joy to the World", bpm: 108, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE25, volume: 14, decay: 0, notes: [
         [3,6], [2,2], [0,4], [-2,4], [-4,6], [-5,2], [-7,4], [-9,4], [-128,32], [3,4], [3,4], [3,4],
@@ -694,7 +694,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Silent Night", bpm: 72, loops: 1,
+    name: "Silent Night", bpm: 72, loops: 1, beat16: 6, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 12, decay: 0, notes: [
         [-128,48], [-2,6], [0,2], [-2,4], [-5,11], [-128,1], [-2,6], [0,2], [-2,4], [-5,11], [-128,1], [5,8],
@@ -785,7 +785,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Carol of the Bells", bpm: 160, loops: 1,
+    name: "Carol of the Bells", bpm: 160, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 13, decay: 1, notes: [
         [3,4], [2,2], [3,2], [0,4], [3,4], [2,2], [3,2], [0,4], [3,4], [2,2], [3,2], [0,4],
@@ -971,7 +971,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Hark! The Herald Angels Sing", bpm: 112, loops: 1,
+    name: "Hark! The Herald Angels Sing", bpm: 112, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE25, volume: 15, decay: 0, notes: [
         [5,6], [5,2], [5,4], [2,4], [5,16], [5,4], [7,4], [9,4], [10,4], [10,6], [10,2], [10,8],
@@ -1073,7 +1073,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "I Saw Three Ships", bpm: 150, loops: 7,
+    name: "I Saw Three Ships", bpm: 150, loops: 7, beat16: 6, pickup16: 2, restarts16: [98],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [-7,2], [-2,4], [-2,2], [0,4], [2,2], [5,4], [2,2], [0,4], [3,2], [2,4], [-2,2], [-2,4],
@@ -1110,7 +1110,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "What Child Is This?", bpm: 90, loops: 1,
+    name: "What Child Is This?", bpm: 90, loops: 1, beat16: 6, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.TRIANGLE, volume: 15, decay: 0, notes: [
         [-128,48], [2,36], [-6,10], [-5,2], [-2,4], [0,2], [2,3], [3,1], [2,2], [0,4], [-3,2], [-7,3],
@@ -1247,7 +1247,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Good King Wenceslas", bpm: 140, loops: 5,
+    name: "Good King Wenceslas", bpm: 140, loops: 5, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [-2,4], [-2,4], [-2,4], [0,4], [-2,4], [-2,4], [-7,8], [-5,4], [-7,4], [-5,4], [-3,4], [-2,8],
@@ -1289,7 +1289,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "God Rest Ye Merry, Gentlemen", bpm: 126, loops: 1,
+    name: "God Rest Ye Merry, Gentlemen", bpm: 126, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE25, volume: 14, decay: 0, notes: [
         [-128,124], [-5,4], [-5,4], [2,4], [2,4], [0,4], [-2,4], [-3,4], [-5,4], [-7,4], [-5,4], [-3,4],
@@ -1396,7 +1396,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "The First Noel", bpm: 130, loops: 6,
+    name: "The First Noel", bpm: 130, loops: 6, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [-3,2], [-5,2], [-7,6], [-5,2], [-3,2], [-2,2], [0,8], [2,2], [4,2], [5,4], [4,4], [2,4],
@@ -1431,7 +1431,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Pat-a-Pan", bpm: 144, loops: 1,
+    name: "Pat-a-Pan", bpm: 144, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE25, volume: 13, decay: 0, notes: [
         [-128,96], [7,2], [9,2], [10,2], [12,2], [14,8], [12,2], [14,2], [12,2], [10,2], [9,8], [7,4],
@@ -1618,7 +1618,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Angels We Have Heard on High", bpm: 140, loops: 4,
+    name: "Angels We Have Heard on High", bpm: 140, loops: 4, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [2,4], [2,4], [2,4], [5,4], [5,6], [3,2], [2,8], [2,4], [0,4], [2,4], [5,4], [2,6],
@@ -1668,7 +1668,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "We Three Kings", bpm: 84, loops: 1,
+    name: "We Three Kings", bpm: 84, loops: 1, beat16: 6, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE12, volume: 14, decay: 0, notes: [
         [-128,24], [5,2], [3,2], [2,2], [0,2], [2,2], [0,2], [-2,4], [-3,2], [-5,6], [2,4], [0,2],
@@ -1824,7 +1824,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "O Come, All Ye Faithful", bpm: 130, loops: 5,
+    name: "O Come, All Ye Faithful", bpm: 130, loops: 5, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [-2,4], [-2,8], [-7,4], [-2,4], [0,8], [-7,8], [2,4], [0,4], [2,4], [3,4], [2,8], [0,4],
@@ -1872,7 +1872,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "O Holy Night", bpm: 72, loops: 1,
+    name: "O Holy Night", bpm: 72, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 13, decay: 0, notes: [
         [-128,56], [-5,4], [-5,3], [-5,1], [-2,7], [-2,1], [0,3], [0,1], [-4,3], [0,1], [3,8], [-2,2],
@@ -1962,7 +1962,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Go Tell It on the Mountain", bpm: 120, loops: 1,
+    name: "Go Tell It on the Mountain", bpm: 120, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE25, volume: 14, decay: 0, notes: [
         [-128,16], [-128,16], [-128,16], [-128,16], [-128,16], [-128,16], [-128,16], [-128,12], [-4,2], [-2,2], [0,8], [0,3],
@@ -2111,7 +2111,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "It Came Upon the Midnight Clear", bpm: 116, loops: 7,
+    name: "It Came Upon the Midnight Clear", bpm: 116, loops: 7, beat16: 6, pickup16: 2, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [-4,2], [5,4], [3,2], [3,2], [1,2], [-2,2], [-4,4], [-2,2], [-4,4], [-4,2], [-2,2], [0,2],
@@ -2140,7 +2140,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "O Little Town of Bethlehem", bpm: 104, loops: 4,
+    name: "O Little Town of Bethlehem", bpm: 104, loops: 4, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [0,4], [0,4], [0,4], [-1,4], [0,4], [3,4], [1,4], [-7,4], [-2,4], [-4,4], [-5,2], [-4,2],
@@ -2173,7 +2173,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Away in a Manger", bpm: 96, loops: 5,
+    name: "Away in a Manger", bpm: 96, loops: 5, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [3,4], [3,6], [1,2], [0,4], [0,4], [-2,4], [-4,4], [-4,4], [-5,4], [-7,4], [-9,8], [-9,4],
@@ -2200,7 +2200,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "O Come, O Come Emmanuel", bpm: 112, loops: 4,
+    name: "O Come, O Come Emmanuel", bpm: 112, loops: 4, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [-5,4], [-2,4], [2,4], [2,4], [2,4], [0,4], [3,4], [2,4], [0,4], [-2,12], [0,4], [2,4],
@@ -2236,7 +2236,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "The Holly and the Ivy", bpm: 108, loops: 6,
+    name: "The Holly and the Ivy", bpm: 108, loops: 6, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [-2,4], [-2,2], [-2,2], [-2,4], [7,4], [5,4], [2,6], [-2,2], [-2,2], [-2,2], [-2,4], [7,4],
@@ -2273,7 +2273,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Up on the Housetop", bpm: 140, loops: 5,
+    name: "Up on the Housetop", bpm: 140, loops: 5, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [3,4], [3,2], [5,2], [3,4], [0,2], [-2,2], [-4,4], [0,4], [3,8], [5,4], [5,4], [3,4],
@@ -2317,7 +2317,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Jolly Old Saint Nicholas", bpm: 112, loops: 1,
+    name: "Jolly Old Saint Nicholas", bpm: 112, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE12, volume: 15, decay: 2, notes: [
         [-128,32], [14,1], [12,1], [10,1], [7,1], [5,1], [7,1], [10,1], [14,1], [12,1], [10,1], [7,1],
@@ -2484,7 +2484,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Dance of the Sugar Plum Fairy", bpm: 56, loops: 1,
+    name: "Dance of the Sugar Plum Fairy", bpm: 56, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 13, decay: 5, notes: [
         [-128,8], [-128,8], [-128,8], [-128,8], [-128,2], [10,1], [7,1], [10,1], [-128,1], [9,1], [-128,1], [6,1],
@@ -2571,7 +2571,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Ding Dong Merrily on High", bpm: 120, loops: 1,
+    name: "Ding Dong Merrily on High", bpm: 120, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 12, decay: 1, notes: [
         [5,2], [3,2], [2,2], [0,2], [-2,2], [-3,2], [-5,2], [-7,2], [5,2], [3,2], [2,2], [0,2],
@@ -2719,7 +2719,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Los peces en el rio", bpm: 120, loops: 1,
+    name: "Los peces en el rio", bpm: 120, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE25, volume: 13, decay: 0, notes: [
         [-128,64], [-128,64], [10,4], [10,2], [10,2], [10,4], [9,2], [7,2], [9,2], [7,2], [9,2], [6,2],
@@ -2918,7 +2918,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Riu Riu Chiu", bpm: 130, loops: 1,
+    name: "Riu Riu Chiu", bpm: 130, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE25, volume: 13, decay: 0, notes: [
         [-128,48], [0,2], [0,2], [-2,2], [0,2], [-4,4], [-5,2], [-7,4], [-5,2], [-4,2], [-2,2], [0,4],
@@ -3079,7 +3079,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "While Shepherds Watched Their Flocks", bpm: 104, loops: 8,
+    name: "While Shepherds Watched Their Flocks", bpm: 104, loops: 8, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE50, volume: 14, decay: 0, notes: [
         [-4,4], [0,6], [0,2], [-2,4], [-4,4], [1,4], [1,4], [0,4], [-2,4], [0,4], [3,4], [3,4],
@@ -3102,7 +3102,7 @@ export const SONGS = [
     ],
   },
   {
-    name: "Auld Lang Syne", bpm: 80, loops: 1,
+    name: "Auld Lang Syne", bpm: 80, loops: 1, beat16: 4, pickup16: 0, restarts16: [],
     tracks: [
       { wave: WAVE.PULSE25, volume: 14, decay: 0, notes: [
         [-128,32], [-128,28], [-7,4], [-2,6], [-2,2], [-2,4], [2,4], [0,6], [-2,2], [0,4], [2,4], [-2,6],
