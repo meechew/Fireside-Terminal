@@ -2,6 +2,8 @@
 // (NES carols) / KillerKard (fire synth). All synthesis runs in the
 // fireside-processor AudioWorklet; this side just manages the context and
 // relays mode/next-song messages. Songs are handed to the worklet at creation.
+// The worklet also posts the dancing flames' cues, which are handed on as
+// they come (onCues below); when each is shown is dance.js's business.
 
 import { SONGS } from "./songs.js";
 
@@ -15,10 +17,40 @@ export class AudioEngine {
     this.ready = null;
     // HUD subscriber (PLAN-1.1.0.md feature 14).
     this.songStateCb = null;
+    // Dancing-flames subscriber (1.2.0); see onCues().
+    this.cuesCb = null;
   }
 
   // cb({ phase, name }) — phase is "loading" | "playing" | "off" | "error".
   onSongState(cb) { this.songStateCb = cb; }
+
+  // Dancing flames: cb(cues, clock) for every { type: "cues" } message the
+  // worklet posts while a sound mode is on. `cues` is the worklet's own list,
+  // [{ t, kind, across, strength, f }, ...] (contract above process() in
+  // audio/fireside-processor.js): t is when the cue's sample is RENDERED, in
+  // seconds on the AudioContext's clock, with no output latency added.
+  // `clock` is that AudioContext, handed over so the page can add the latency
+  // and move t onto its own clock (dance.js heardAtMs reads currentTime,
+  // outputLatency, baseLatency and getOutputTimestamp() off it, each
+  // feature-tested there).
+  //
+  // The same method, called the same way, as AudioEngine.onCues in the TV
+  // app's audio.js. (That app's Samsung engine takes a second callback, for a
+  // stream cut under cues already handed over; there is no such engine here,
+  // and a posted cue's sample is already rendered, so this takes one.)
+  onCues(cb) { this.cuesCb = cb; }
+
+  // Cues are passed on only while a sound mode is on. setMode() sets
+  // this.mode before it does anything else, so a message the worklet posted
+  // just before SOUND OFF, and that is still on its way to the page, is
+  // dropped here. That matters for a flare-up: its closing "level 0" cue is
+  // posted from process(), which may never run again once the context is
+  // suspended, so a late "level 0.9" let through would leave the fire
+  // standing tall with the sound off. (The page settles the lift itself on
+  // every mode change: main.js setSoundMode, DanceScheduler.clear.)
+  emitCues(cues) {
+    if (this.cuesCb && this.mode !== Mode.Off) this.cuesCb(cues, this.ctx);
+  }
 
   emitSongState(state) {
     if (this.songStateCb) this.songStateCb(state);
@@ -45,7 +77,9 @@ export class AudioEngine {
       });
       this.node.port.onmessage = (e) => {
         const d = e.data;
-        if (!d || d.type !== "song") return;
+        if (!d) return;
+        if (d.type === "cues") { this.emitCues(d.cues); return; }
+        if (d.type !== "song") return;
         if (d.phase === "playing") console.log("[NES] Now playing:", d.name);
         this.emitSongState(d);
       };
