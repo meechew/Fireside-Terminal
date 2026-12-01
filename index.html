@@ -85,6 +85,33 @@
 
   <noscript><p style="color:#e0a458;font-family:monospace;padding:2rem;">Fireside Terminal needs JavaScript to burn.</p></noscript>
 
+  <!-- Last-resort splash watchdog, the TV app's (its index.html, 2026-11-11,
+       after LG defect TVAPPQA-66364). The splash above is markup and only
+       js/boot.js takes it down, so if the module graph never runs (a parse
+       error on an old engine, a file missing from a stale offline cache)
+       nothing would. Classic ES5 on purpose: it runs on any engine that can
+       show the page. It only acts after the POST's own deadline (boot.js
+       TOTAL_MS: 30 s), so on a healthy boot it finds the splash already gone
+       and does nothing.
+
+       PROVISIONAL (1.2.0, user to decide): this edition never had it, and
+       takes it now because the 1.2.0 splash rules (the app's block in
+       css/style.css, copied) lean on it: an upright window's stage is kept
+       out of sight until boot.js has sized it, and this is named there as
+       what ends that if boot.js never does. What it buys here is small.
+       With no script running at all, the page under the splash is black
+       too. Where the page was built and only the boot was stranded (this
+       main.js's init() is not guarded step by step as the app's is), it
+       uncovers the keys and the fire's first frame. -->
+  <script>
+    setTimeout(function () {
+      var splash = document.getElementById("splash");
+      if (splash && splash.parentNode) {
+        splash.parentNode.removeChild(splash);
+        if (window.console) console.error("[Boot] watchdog removed the splash");
+      }
+    }, 35000);
+  </script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
