@@ -9,7 +9,8 @@ import { PALETTES } from "./palettes.js";
 import { Fire } from "./fire.js";
 import { Crt } from "./crt.js";
 import { AudioEngine, Mode } from "./audio.js";
-import { PLATFORM, keepScreenAlive, registerRemoteKeys, exitApp, isBackKey, applySafeArea } from "./platform.js";
+import { DanceScheduler } from "./dance.js";
+import { PLATFORM, keepScreenAlive, registerRemoteKeys, exitApp, isBackKey, applySafeArea, reduceMotion, danceLatencyFallbackMs } from "./platform.js";
 import { initDonation, noDonate } from "./donate.js";
 import { runBootSplash } from "./boot.js";
 import { createHud } from "./hud.js";
@@ -441,6 +442,14 @@ function stopThemeRotation() {
 }
 
 function setSoundMode(mode) {
+  // Sound off, or one sound for another: the dance stops with what it was
+  // dancing to. Every cue still waiting is dropped and a KillerKard flare-up's
+  // lift settles at once (the exemplar's BurningLog::clearSound, which
+  // main.cpp calls on Mode::Off; the worklet itself closes a flare when
+  // KillerKard is left for the carols, but the page does not wait for that).
+  // Pressing the key of the mode that is already playing changes nothing, so
+  // it drops nothing.
+  if (mode !== audio.mode) dancer.clear();
   audio.setMode(mode);
   showSoundMode();
 }
@@ -485,6 +494,74 @@ function onFirePointerDown(e) {
   // the log art, and the ember bed fall through harmlessly.
   fire.stoke(col, row);
 }
+
+// --- Dancing flames --------------------------------------------------------
+// With sound on, the fire moves to what is playing (1.2.0; the Qt exemplar
+// leads, and this is the TV app's wiring, app/js/main.js, piece for piece).
+// The pieces, in the order a cue meets them:
+//
+//   audio/fireside-processor.js  the synth says what it played and when the
+//                     sample is rendered ({ type: "cues" })
+//   audio.js onCues   hands each message on while a sound mode is on
+//   danceAllowed()    below: may the fire dance at all right now?
+//   dance.js          holds each cue until its sound is heard (rendered time
+//                     plus the output latency), then
+//   fire.dance()      moves the fire, and paintFire() shows it at once
+//
+// Two things can say no, and the fire is asked neither:
+//
+//   Reduce motion. The OS setting is the dance's off switch (user,
+//   2026-11-29: no ninth button). Read live at every cue, so flipping it
+//   while the page is open is obeyed at once. Stoke does not ask it.
+//
+//   A hidden page. A browser keeps the sound playing in a tab nobody is
+//   looking at, and the worklet keeps posting cues; they are dropped rather
+//   than painted into a canvas no one sees (the TV app's rule for its own
+//   hidden pages, kept). A refused cue also settles a flare-up's lift
+//   (DanceScheduler.hear), so the fire is not left standing tall.
+//
+// The TV app has two more, and neither exists here:
+//
+//   The purchase. There, dancing flames are part of TEX since 1.2.0 and a
+//   free user's cues are dropped. This edition has no purchase: it hands the
+//   POST a settled "TEX installed" and gates nothing (KILLER KARD, the
+//   themes, the CRT filter and stoke are all free here), so the dance is
+//   free here too (PLAN-1.2.0.md section 7: "The PWA stays ungated").
+//   PROVISIONAL (1.2.0, user to decide): the demo dances for everyone, with
+//   ?IDSPISPOPD or without; that switch goes on meaning "no donate card, no
+//   donate nag" and nothing else.
+//
+//   A fire that is not stepping. The TV app stops its fire loop when the
+//   window loses focus and must not dance onto a frozen frame; this page's
+//   loop never stops, so there is nothing to ask.
+const danceAllowed = () => !reduceMotion() && !document.hidden;
+
+// The fire, and the CRT over it when it is on: the fire tick's own paint,
+// also called the moment a dance cue changes the picture so the beat shows
+// on the beat rather than up to 125 ms after it.
+//
+// With the CRT on, the cue's repaint has to go through crt.render() too, or
+// the burst would sit unseen under the CRT canvas until the next tick. But a
+// cue's repaint is not a tick of the tube: it passes `expose` false, and
+// crt.render() then presents the frame without folding it into the burn-in
+// accumulator, which is exposed once a fire tick and no oftener (crt.js
+// render() has the figures; the exemplar's overlay has always worked this
+// way). The bursts reaching the burn-in is wanted (user, 2026-11-29: a blob
+// mid-hearth "makes it more noticeable"), and they do: the tick folds every
+// frame an ember is alive in. The loop in init() passes nothing, which
+// exposes.
+function paintFire(expose) {
+  if (!layout) return;
+  fire.render(fireCtx, palette(), layout);
+  if (crtEnabled) crt.render(expose);
+}
+
+const dancer = new DanceScheduler({
+  dance: (kind, across, strength) => fire.dance(kind, across, strength),
+  repaint: () => paintFire(false),
+  allowed: danceAllowed,
+  fallbackLatencyMs: danceLatencyFallbackMs(),
+});
 
 // --- Keyboard --------------------------------------------------------------
 // Same bindings as the TV builds' desktop mirrors:
@@ -617,6 +694,9 @@ async function init() {
   hud = createHud();
   crt.maskUnder([hud.readout, hud.nag]);
   audio.onSongState((state) => hud.songState(state));
+  // Dancing flames: the engine's cues go to the scheduler, which asks
+  // danceAllowed() before it keeps one.
+  audio.onCues((cues, clock) => dancer.hear(cues, clock));
   applySafeArea();
   crt.setMonochrome(palette().monochrome, palette().textRGB);
 
@@ -675,8 +755,7 @@ async function init() {
 
   setInterval(() => {
     fire.step();
-    fire.render(fireCtx, palette(), layout);
-    if (crtEnabled) crt.render();
+    paintFire();
   }, TIMER_MS);
 }
 
