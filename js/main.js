@@ -794,21 +794,21 @@ async function init() {
   // the POST: exit intent in its first seconds, or ?donate=1. The 1.2.0
   // boot.js takes out the click of EVERY pointer press made while the POST is
   // up, wherever it lands, so a card lying over the POST lost its first
-  // press: [ CLOSE ] took two, a payment link or a copy-address card the
-  // same (seen 2026-12-01 in headless Firefox, wide and tall, mouse and
-  // touch). Now nothing can raise the card until the fire is up. Exit intent
-  // during the POST is not heard, and not spent either: the next one opens
-  // the card. ?donate=1 opens it as the POST ends. DONATE HERE! calls
-  // through `openDonation`, a no-op until then; the nag lies under the boot
-  // screen all that while, and any key that could reach it ends the POST
-  // first.
+  // press: [ CLOSE ] took two (seen 2026-12-01 in headless Firefox, wide
+  // with a mouse and tall with a touch), and a payment link or a
+  // copy-address card stands behind the same listener. Now nothing can raise
+  // the card until the fire is up. Exit intent during the POST is not heard,
+  // and not spent either: the next one opens the card. ?donate=1 opens it as
+  // the POST ends. DONATE HERE! calls through `openDonation`, a no-op until
+  // then; the nag lies under the boot screen all that while, and any key
+  // that could reach it ends the POST first.
   //
-  // One task later, not inside onDone itself: onDone runs within the key or
-  // press that ended the POST, and the card takes the focus for [ CLOSE ] as
-  // it opens. Wired at once, the Enter that ended the POST was still being
-  // handled, reached [ CLOSE ] as that key's click and shut the card it had
-  // just raised (seen the same day, ?donate=1). The timer lets that one
-  // event finish first.
+  // One task later, not inside onDone itself: unless the 30 s deadline ended
+  // the POST, onDone runs within the key or press that did, and the card
+  // takes the focus for [ CLOSE ] as it opens. Wired at once, the Enter that
+  // ended the POST was still being handled, reached [ CLOSE ] as that key's
+  // click and shut the card it had just raised (seen the same day,
+  // ?donate=1). The timer lets that one event finish first.
   // PROVISIONAL (1.2.0, user to decide): the other cure is in boot.js (take
   // out only the click of a press that landed on the boot screen itself).
   // That file is the TV app's, copied and never edited here; if the app
