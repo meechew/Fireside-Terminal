@@ -48,3 +48,52 @@ export function applySafeArea() {}
 export function isBackKey() {
   return false;
 }
+
+// --- Dancing flames --------------------------------------------------------
+// The two answers the page's cue wiring asks of a platform (main.js; the TV
+// builds' platform.js has the same two calls, with a table of TVs behind the
+// first).
+//
+// Output latency the audio engine cannot report. A dance cue is shown when
+// its sound is heard, which is later than when it was rendered by the
+// engine's output buffer and everything after it. Where the browser has
+// AudioContext.outputLatency the page reads that and this figure is not
+// used. Where it does not, the page uses the context's baseLatency plus the
+// figure here (dance.js outputLatencySec), which stands for the device's
+// output buffer and whatever comes after it.
+//
+// PROVISIONAL (1.2.0, user to decide): 40 ms, unmeasured. It is the TV app's
+// figure for a desktop browser old enough to need one, the nearest thing
+// that app has to this edition; which browsers take this path here has not
+// been established. Set on the low side on purpose, as the app's are: a
+// burst that comes a little before its beat still reads as on the beat, one
+// that trails it reads as late. RAISE it if the dance leads the beat, LOWER
+// it if it trails. A constant cannot see Bluetooth earbuds or a soundbar.
+const DANCE_LATENCY_FALLBACK_MS = 40;
+
+export function danceLatencyFallbackMs() {
+  return DANCE_LATENCY_FALLBACK_MS;
+}
+
+// The OS reduce-motion setting is the dance's off switch (user decision
+// 2026-11-29; there is no ninth button): while it is on, no cue moves the
+// fire. Stoke is the user's own doing and still works with it on; only the
+// dance asks. A browser too old to know the query, or with no matchMedia at
+// all, never matches and always dances.
+//
+// Call it at cue time, not once: the list object is kept but its `matches`
+// is read live, so a visitor who flips the setting while the page is open is
+// obeyed on the next cue.
+let motionQuery = null;
+
+export function reduceMotion() {
+  if (motionQuery === null) {
+    motionQuery = false;
+    if (typeof window.matchMedia === "function") {
+      try {
+        motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)") || false;
+      } catch (err) { /* no such query on this engine: always dance */ }
+    }
+  }
+  return !!(motionQuery && motionQuery.matches);
+}
