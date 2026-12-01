@@ -35,6 +35,15 @@ const audio = new AudioEngine();
 // afterwards is missed, and the gate mostly succeeded at hiding the control
 // from the person developing it. A passive corner readout is also not the
 // kind of "nag" that decision was about: it interrupts nothing.
+//
+// 1.2.0 gave the TV builds' nag a longer line: while a carol plays for a free
+// user it reads DANCERS DISABLED TEX NOT INSTALLED, because that user's fire
+// would be dancing to the carol. None of that is carried here. Nobody who
+// opens this edition is a free user in that sense (nothing is gated, the
+// dance included; see "Dancing flames" below), so no dancers are disabled and
+// the slot stays what it was: the door to the donate card, reading the same
+// two words whatever is playing. PROVISIONAL (1.2.0, user to decide); hud.js
+// says the same at its head.
 const DONATE_NAG_TEXT = "DONATE HERE!";
 // Always lit, per the brief -- NOT hud.js's setNag() duty cycle, which shows
 // the premium nag for 10 s per NOW PLAYING, at most 5 min apart. That cadence exists to keep
@@ -106,6 +115,15 @@ function measure(ctx, px) {
 // a 211 px strip of 3.5 px text. The 80x32 grid is TEXTURE -- it still reads
 // as fire at 4 px a cell -- but labels are TEXT, so portrait decouples the
 // two and sizes panel type on its own (PORTRAIT_BTN_PX, below).
+//
+// PORTRAIT_MAX_W and isPortrait() (below) are COPIED in boot.js, as
+// TALL_MAX_W and isTall(): since 1.2.0 the POST is tall exactly when the
+// screen under it comes up stacked. Copied, because boot.js cannot import
+// them from here: this module imports boot.js, and boot.js is the TV app's
+// file byte for byte, beside a main.js there that is not this one. Nothing
+// in the code ties the 860s together: change one without the others (here,
+// boot.js, the app's main.js) and the boot screen and the layout under it
+// disagree about which devices are upright.
 const PORTRAIT_MAX_W  = 860;  // upright and narrower than this -> stacked
 const PORTRAIT_MARGIN = 8;
 const CONTROL_COLS    = 2;    // pairs the list up: FUEL / O2 / sound / premium
@@ -271,9 +289,10 @@ function computeLayout(W, H) {
     : { x: Math.floor((borderRight + W) / 2 - railW / 2), y: railY, w: railW, h: railH };
 
   // HUD/burn-in anchors -- deliberately NOT the panel boxes above. hud.js and
-  // crt.js read the readout row as `leftX + 12` and `rightX + PANEL_W - 12`,
-  // and both files are byte-identical to app/'s, so the contract is honored in
-  // both geometries rather than forking the shared modules. Landscape at full
+  // crt.js read the readout row as `leftX + 12` and `rightX + PANEL_W - 12`.
+  // crt.js is the TV app's file byte for byte, and hud.js (this edition's own
+  // file now) keeps the same geometry, so the contract is honored in both
+  // geometries rather than forked. Landscape at full
   // rail width reproduces the old values exactly; portrait anchors the row
   // just inside the frame, since there are no rails beside it any more.
   const leftX  = portrait ? borderX : leftBox.x;
@@ -482,6 +501,28 @@ function toggleFullscreen() {
 // the next tick (PLAN-1.1.0.md #1). The canvas backing store is sized to the
 // window while the CSS box is pinned to 1920x1080, so the hit has to be
 // scaled through the element's rendered rect rather than read from clientX.
+//
+// FREE HERE (1.2.0). In the TV app, stoking the fire went behind the purchase
+// together with the dancing flames (user decision 2026-11-29): a free user's
+// press in reach opens TEX.SYS SETUP instead of stoking, and the stoke is
+// retried when a purchase lands. This edition has no purchase and no such
+// window, so a press in reach stokes for every visitor, as it has since
+// 1.1.0 (PLAN-1.2.0.md section 7: "The PWA stays ungated"). The path keeps
+// the app's two steps in the app's order, with nothing standing where its
+// gate does:
+//
+//   1. the press is mapped to a cell and the fire is asked whether that cell
+//      is in reach (fire.inStokeRange): at or below the middle row of the
+//      grid, or on the log art and ember bed under it, which count as the
+//      bottom row. Out of reach (up in the smoke, on the border, off the
+//      grid) the press does nothing;
+//   2. a press in reach stokes.
+//
+// PROVISIONAL (1.2.0, user to decide): stoke stays free in the demo, with
+// ?IDSPISPOPD or without, like the dance (the note above danceAllowed).
+// (The TV app also takes out the `click` of a press its gate answered with
+// the purchase window. No window opens under a press here, so there is no
+// such click to take out.)
 function onFirePointerDown(e) {
   if (!layout) return;
   const rect = fireCanvas.getBoundingClientRect();
@@ -490,8 +531,11 @@ function onFirePointerDown(e) {
   const py = (e.clientY - rect.top) * (fireCanvas.height / rect.height);
   const col = Math.floor((px - layout.fireX) / layout.cw);
   const row = Math.floor((py - layout.fireY) / layout.ch);
-  // stoke() rejects anything outside the fire grid, so clicks on the border,
-  // the log art, and the ember bed fall through harmlessly.
+  // The reach first, as in the app, though nothing waits on the answer here
+  // but the stoke itself (fire.stoke() asks the same question again). Presses
+  // on the log art and the ember bed are in reach, as the bottom of the fire;
+  // the border, the smoke and everything off the grid are not.
+  if (!fire.inStokeRange(col, row)) return;
   fire.stoke(col, row);
 }
 
@@ -655,8 +699,8 @@ function initIdleCursor() {
 // thumb, so the nag's box -- not its type -- grows downward to a usable
 // target: height past the row, line-height left at the row so the text stays
 // on the readout's baseline. The box has no background (hud.js), so the
-// extra height is invisible. Runs after position(), never inside hud.js --
-// that file is shared with app/.
+// extra height is invisible. Runs after position(), never inside hud.js,
+// which knows nothing of the donate nag.
 function styleDonateNag() {
   if (!hud || !donateNagOn) return;
   hud.nag.style.height = `${Math.max(layout.ch, BTN_MIN_H)}px`;
@@ -734,10 +778,16 @@ async function init() {
   }
 
   // Boot splash — run the BIOS POST, then reveal the fire. Any key or click
-  // skips it; boot.js owns both listeners and neither swallows the event, so
-  // the key still reaches onKeyDown above. This edition ships no payment
-  // system, so the premium step is handed a settled `true` and succeeds
-  // without asking anyone.
+  // skips it; boot.js owns both listeners and the key still reaches onKeyDown
+  // above. Since 1.2.0 the `click` of a pointer press that skips is taken out
+  // on the way (boot.js swallowClickOfPress): the splash comes down under the
+  // finger, and a tap on the tall POST's prompt would otherwise land on the
+  // control block beneath it. This edition ships no payment system, so the
+  // premium step is handed a settled `true` and succeeds without asking
+  // anyone: the TEX row reads 80T87 DETECTED, and 1.2.0's dance row under
+  // the two drivers reads WARMING UP, for every visitor. That is the truth
+  // here, since the dance is free (danceAllowed, above). PROVISIONAL (1.2.0,
+  // user to decide), with the rest of this edition's answer to the gates.
   runBootSplash({
     entitled: Promise.resolve(true),
     onDone: () => { startThemeRotation(); },
