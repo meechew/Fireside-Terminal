@@ -61,6 +61,10 @@ export const POST_TEX_LABEL    = "THERMAL EXPANSION (TEX)";
 export const POST_TEX_FOUND    = "80T87 DETECTED";   // green
 export const POST_TEX_MISSING  = "NOT INSTALLED";    // yellow: never attempted
 export const NAG_TEXT          = "TEX NOT INSTALLED";
+// Not here on purpose: the TV app's NAG_DANCE_TEXT ("DANCERS DISABLED", the
+// nag's longer line while a carol plays for a free user, 1.2.0; kNagDanceText
+// in Constants.hpp). This edition gates nothing and never shows the TEX nag
+// (hud.js has the reasoning, PROVISIONAL), so the name would have no reader.
 export const PLACARD_PLAQUE    = "╡ TEX.SYS SETUP ╞";
 export const SOCKET_EMPTY_TEXT = "SOCKET EMPTY";
 export const SOCKET_FULL_TEXT  = "80T87 DETECTED";

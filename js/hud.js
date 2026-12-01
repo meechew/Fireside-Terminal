@@ -27,6 +27,26 @@
 // duty cycle and drifts a couple of pixels each time it returns. It is still
 // unmistakably a nag; it just cannot burn itself in.
 //
+// THIS EDITION'S NAG IS NOT THE TEX NAG, AND 1.2.0'S LONG LINE IS NOT HERE.
+// This file is the web edition's own. It began as the TV app's hud.js and
+// stopped following it: the app's has since taken the Qt exemplar's one
+// cycle (readout and nag up together for 10 s, back every 5 min), while the
+// readout here still holds HUD_HOLD_MS = 5 s on a clock of its own. Nothing
+// in this edition calls setNag(): there is no purchase, so there is no
+// unentitled visitor to nag, and main.js puts the always-lit DONATE HERE! in
+// the nag's element instead.
+//
+// The TV app's 1.2.0 nag reads DANCERS DISABLED TEX NOT INSTALLED while a
+// carol plays for a free user (its NAG_DANCE_TEXT in front of NAG_TEXT,
+// mirroring kNagDanceText in the exemplar), because dancing flames went
+// behind the purchase and have nothing to press. That line is not carried.
+// The dance is free here (main.js danceAllowed), so no visitor's dancers are
+// disabled and the line would be true for nobody.
+// PROVISIONAL (1.2.0, user to decide). If this edition is ever gated, take
+// the app's hud.js whole and rewire main.js around it rather than growing
+// this one: the app's songState() rewrites the nag's words at every
+// announcement, which as this page is wired would overwrite DONATE HERE!.
+//
 // No optional chaining or modern syntax: this module also loads on Tizen 5.5
 // / Chromium M69.
 
