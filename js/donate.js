@@ -220,11 +220,72 @@ function themeLogo(canvas, img, p, { twoTone, fit, keepColor } = {}) {
   ctx.putImageData(id, 0, 0);
 }
 
+// The second click of a double-click that opened the card is not for the
+// card. This is the TV app's guardSecondClick (its paywall.js, where every
+// DOS window has it since 1.2.0), which is the port of the Qt exemplar's
+// DosPlacard::justOpened(), brought here because this edition has the same
+// shape of bug in the one window it has.
+//
+// The card opens on a click of DONATE HERE! and comes up under the pointer.
+// A double-click or double-tap there is ordinary input, and its second half
+// was aimed at the two words and landed on whatever the card had put in
+// their place. Seen in headless Firefox, 2026-11-30, two presses 90 ms
+// apart: at 1920x1080 the Ethereum card lies over the nag, so the second
+// click COPIED THAT ADDRESS to the clipboard and tried the wallet link; on a
+// 390x844 phone the second tap copied an address off the compact grid the
+// same way; and at 1280x720, two clicks 240 ms apart, it fell on the
+// backdrop and the card opened and shut. On a payment card's <a> it would
+// have followed the link.
+//
+// So a pointer press that BEGINS within DOUBLE_CLICK_MS of the card opening
+// is not heard: its click is taken out in the capture phase on the overlay,
+// before the backdrop, [ CLOSE ] or any card hears it, and a link's
+// navigation is cancelled with it. Counted from the open and judged when the
+// second press lands, not when its click arrives, so a slow lift cannot
+// carry the second tap past the guard. Past the interval every press means
+// what it says. Keys are never held back: the click an engine makes for
+// Enter or Space on a focused control carries detail 0 and passes. (That
+// test is this file's own. The app's windows press their keys in code, with
+// clicks that are not trusted, so it needs none; this card's [ CLOSE ] is
+// focused when it opens and is pressed by the engine.) The exemplar asks the
+// system how close two clicks are that count as one gesture; a page cannot
+// ask, so this is Qt's own default, 400 ms, the figure the app uses.
+//
+// It guards the card however it was opened. Exit intent and ?donate=1 open
+// it under no pointer; a click in its first 400 ms is nobody's considered
+// answer there either.
+//
+// PROVISIONAL (1.2.0, user to decide): that the donate card is where this
+// edition takes the fix at all. It has no purchase window, which is what the
+// fix was written for; the card is its only overlay and had the bug. Not
+// touched: main.js also toggles fullscreen on any double-click, this one
+// included.
+const DOUBLE_CLICK_MS = 400;
+
+function guardSecondClick(el) {
+  const openedAt = performance.now();
+  let second = false;   // the press in flight began inside the interval
+  el.addEventListener("pointerdown", () => {
+    second = performance.now() - openedAt < DOUBLE_CLICK_MS;
+  }, true);
+  // Registered before build()'s own click listener on the overlay: Chromium
+  // before 89 runs a target's listeners in the order they were added,
+  // capture or not, and a click on the backdrop has the overlay as its
+  // target.
+  el.addEventListener("click", (e) => {
+    if (!second || !e.isTrusted || e.detail === 0) return;
+    second = false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+}
+
 function build(p) {
   const compact = window.matchMedia(COMPACT).matches;
   overlay = document.createElement("div");
   overlay.classList.toggle("compact", compact);
   overlay.id = "donate";
+  guardSecondClick(overlay);
   overlay.innerHTML = `
     <div id="donate-box" role="dialog" aria-modal="true" aria-label="Donate">
       <div id="donate-title">*** FIRESIDE TERMINAL ***</div>
