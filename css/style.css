@@ -638,6 +638,26 @@ body.portrait.strip-wrap #right {
   font-family: "Less Perfect DOS VGA", monospace;
 }
 
+/* DEMO across the fire (js/main.js buildDemo, 2026-12-06): the HUD's layer,
+   over the fire and the CRT glow, under the scanline grid. #demo is the fire
+   grid's box and #demo-word wanders inside it; the box, type size, color,
+   blink and position are set from main.js. Every pointer goes through to the
+   fire. Hidden until the first blink. */
+#demo {
+  position: absolute;
+  z-index: 2;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  visibility: hidden;
+}
+#demo-word {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
 /* The nag slot re-used as the touch entry to the donation pop-up (js/main.js
    wires it; the premium nag never runs in this free edition, so the corner is
    permanently empty otherwise). It keeps the nag's duty cycle and anti-burn
