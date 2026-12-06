@@ -331,8 +331,8 @@ body.portrait.strip-wrap #right {
        DOS font (font-display: block): a first frame with no version line.
        The version would also need a new home in markup or script.
    What it costs: the cuts sit at fixed columns of lines that script stamps
-   (its LINES table). A version string one character longer still reads,
-   its "(C)" a cell to the right; past that the two BIOS windows move. And
+   (its LINES table; "(C)" at its LEGAL_COL, which a longer version no
+   longer moves, since every platform's art now has its own). And
    the wordmark's glow is cut where the words were side by side, which the
    fade below hides.
    The other four POST copies: the Qt exemplar and Roku are fixed 16:9 and
@@ -391,12 +391,16 @@ body.portrait.strip-wrap #right {
    40 inside each pair, and 40 on to the first POST row at 210, so the block
    reads as one, as it does on the wide stage.
      piece    says                                       art x, y    w
-     bios     FIRESIDE BIOS vX.Y.Z                         92,  80   312
-     legal    (C) 2026 Colorful River Holdings LLC        414,  80   524
+     bios     FIRESIDE BIOS vX.Y.Z                         92,  80   326
+     legal    (C) 2026 Colorful River Holdings LLC        442,  80   524
+   Since 1.2 every platform's art carries its own version (1.2.0 here on
+   the PWA, 1.2.400 in the Android package), so the stamping script puts
+   "(C)" at a fixed column, 25, whatever the version's length: bios shows
+   up to 22 characters, "FIRESIDE BIOS v" and a seven-character version.
      cpu      Main Log Processor : Colorful River 80T88    92, 122   584
      clock    Yule Clock : 4.77 Mlog/s                    736, 122   344 */
-#splash-cut-bios  { left: 24px; top:  33px; width: 312px; height: 30px; background-position:  -92px  -80px; }
-#splash-cut-legal { left: 24px; top:  73px; width: 524px; height: 30px; background-position: -414px  -80px; }
+#splash-cut-bios  { left: 24px; top:  33px; width: 326px; height: 30px; background-position:  -92px  -80px; }
+#splash-cut-legal { left: 24px; top:  73px; width: 524px; height: 30px; background-position: -442px  -80px; }
 #splash-cut-cpu   { left: 24px; top: 115px; width: 584px; height: 30px; background-position:  -92px -122px; }
 #splash-cut-clock { left: 24px; top: 155px; width: 344px; height: 30px; background-position: -736px -122px; }
 
