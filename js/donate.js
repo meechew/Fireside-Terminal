@@ -349,8 +349,9 @@ function build(p) {
   closeBtn.focus();
 }
 
-// ?IDSPISPOPD (any case): no card and no HUD nag (js/main.js). The CRT etch
-// is a property of the tube, not the viewer, so it stays.
+// ?IDSPISPOPD (any case): no card, no HUD nag and no flashing DEMO over the
+// fire (js/main.js). The CRT etch is a property of the tube, not the viewer,
+// so it stays.
 export function noDonate() {
   for (const k of new URLSearchParams(location.search).keys()) {
     if (k.toUpperCase() === "IDSPISPOPD") return true;

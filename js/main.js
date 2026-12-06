@@ -65,6 +65,107 @@ function driftDonateNag() {
     `translate(${jitter(DONATE_DRIFT_X)}px, ${jitter(DONATE_DRIFT_Y)}px)`;
 }
 
+// DEMO, flashing across the fire in big letters (user, 2026-12-06): this
+// edition is a demonstration, not the app (firesideterminal.online), and
+// says so where everyone looks. ?IDSPISPOPD hides it with the donate nag and
+// card (donate.js noDonate()), for screenshots and recordings.
+//   - Over the fire and its CRT glow, under the scanline grid: the HUD's
+//     layer (css/style.css #demo), so the grid lays its lines over it.
+//   - Takes no pointer, so a tap on it still stokes the fire beneath.
+//   - Sized off the fire font, so it spans DEMO_SPAN of the fire's width
+//     whatever the window: the DOS font's cell width is linear in its size.
+//   - Blinks DEMO_BLINK_MS on, DEMO_BLINK_MS off, and moves with every blink
+//     (user, 2026-12-06: "move with every blink and slowly everywhere"): each
+//     time it comes back it is DEMO_STEP_COLS across and DEMO_STEP_ROWS down
+//     (or up) from where it went out, and it bounces off the edges of the
+//     fire, so over a minute or two it wanders the whole box. The two steps
+//     are in a ratio that never repeats a short path, so no strip of the fire
+//     is crossed more than any other. A word this size held in one place
+//     would etch an OLED in an evening; the duty cycle halves the dose and
+//     the wander spreads it over everything, the HUD drift's reasoning at the
+//     scale of the thing being drawn.
+const DEMO_TEXT      = "DEMO";
+const DEMO_SPAN      = 0.6;
+const DEMO_BLINK_MS  = 1000;
+const DEMO_STEP_COLS = 1;
+const DEMO_STEP_ROWS = 0.618;
+const DEMO_OPACITY   = 0.85;
+let demo     = null;
+let demoWord = null;
+let demoOn   = false;
+// Where the word is, as a fraction of how far it can travel each way (so a
+// relayout keeps its place), and which way it is heading. Starts anywhere.
+const demoAt  = { x: Math.random(), y: Math.random() };
+const demoDir = { x: Math.random() < 0.5 ? -1 : 1, y: Math.random() < 0.5 ? -1 : 1 };
+
+function buildDemo() {
+  demo = document.createElement("div");
+  demo.id = "demo";
+  demoWord = document.createElement("span");
+  demoWord.id = "demo-word";
+  demoWord.textContent = DEMO_TEXT;
+  demo.appendChild(demoWord);
+  document.body.insertBefore(demo, document.getElementById("grid"));
+}
+
+// How far the word can travel inside the box, in px, each way.
+const demoRange = () => ({
+  x: Math.max(0, demo.clientWidth - demoWord.offsetWidth),
+  y: Math.max(0, demo.clientHeight - demoWord.offsetHeight),
+});
+
+function placeDemo() {
+  const r = demoRange();
+  demoWord.style.transform =
+    `translate(${Math.round(demoAt.x * r.x)}px, ${Math.round(demoAt.y * r.y)}px)`;
+}
+
+// One step along each axis, reflected off the box's edges.
+function stepDemo() {
+  const r = demoRange();
+  const step = { x: DEMO_STEP_COLS * layout.cw, y: DEMO_STEP_ROWS * layout.ch };
+  for (const k of ["x", "y"]) {
+    if (r[k] <= 0) { demoAt[k] = 0.5; continue; }
+    let f = demoAt[k] + demoDir[k] * step[k] / r[k];
+    if (f > 1) { f = 2 - f; demoDir[k] = -1; }
+    if (f < 0) { f = -f;    demoDir[k] = 1; }
+    demoAt[k] = Math.min(1, Math.max(0, f));
+  }
+}
+
+// The box covers the fire grid exactly (COLS x ROWS cells from fireX,
+// fireY); the word moves inside it.
+function positionDemo() {
+  if (!demo || !layout) return;
+  const px = Math.floor(layout.fontPx * DEMO_SPAN * COLS / DEMO_TEXT.length);
+  Object.assign(demo.style, {
+    left:   `${layout.fireX}px`,
+    top:    `${layout.fireY}px`,
+    width:  `${COLS * layout.cw}px`,
+    height: `${ROWS * layout.ch}px`,
+    font:   fontSpec(px),
+  });
+  placeDemo();
+}
+
+// The theme's alert color, glowing a little, as the DOS chrome's
+// NOT INSTALLED does on the TV builds.
+function styleDemo(p) {
+  if (!demo) return;
+  demo.style.color = p.hot;
+  demo.style.textShadow = `0 0 0.08em ${p.hot}`;
+  demo.style.opacity = String(DEMO_OPACITY);
+}
+
+function blinkDemo() {
+  demoOn = !demoOn;
+  if (demoOn && layout) {
+    stepDemo();
+    placeDemo();
+  }
+  demo.style.visibility = demoOn ? "visible" : "hidden";
+}
+
 let paletteIndex = 0;
 let crtEnabled = false;
 let layout = null;
@@ -413,6 +514,7 @@ function applyButtonStyle() {
     }
   }
   if (hud) hud.applyPalette(p);
+  styleDemo(p);
 }
 
 // --- Actions ---------------------------------------------------------------
@@ -722,6 +824,7 @@ function relayout() {
     hud.position(layout, W);
     styleDonateNag();
   }
+  positionDemo();
   applyButtonStyle();
   fire.render(fireCtx, palette(), layout);
   if (crtEnabled) crt.render();
@@ -775,6 +878,12 @@ async function init() {
     styleDonateNag();
     driftDonateNag();
     setInterval(driftDonateNag, DONATE_DRIFT_MS);
+
+    buildDemo();
+    positionDemo();
+    styleDemo(palette());
+    blinkDemo();
+    setInterval(blinkDemo, DEMO_BLINK_MS);
   }
 
   // Boot splash — run the BIOS POST, then reveal the fire. Any key or click
