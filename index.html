@@ -83,6 +83,19 @@
     </div>
   </div>
 
+  <!-- The Colorful River company splash (1.2.0), ahead of the POST and over
+       it: js/intro.js (the TV app's, copied) plays the video and removes
+       this when it ends, then the POST starts. Markup for the same reason the
+       POST backdrop is: the first frame is already the splash's own black.
+       data-src, not src: intro.js loads it into a blob so a skip can always
+       seek, and starts it muted where the browser refuses sound before a
+       gesture (the first press then unmutes as it skips).
+       media/colorful-river.mp4 comes from the app's
+       scripts/encode-company-splash.mjs. -->
+  <div id="intro">
+    <video id="intro-video" data-src="media/colorful-river.mp4" preload="auto" playsinline webkit-playsinline disablepictureinpicture disableremoteplayback></video>
+  </div>
+
   <noscript><p style="color:#e0a458;font-family:monospace;padding:2rem;">Fireside Terminal needs JavaScript to burn.</p></noscript>
 
   <!-- Last-resort splash watchdog, the TV app's (its index.html, 2026-11-11,
@@ -104,11 +117,16 @@
        main.js's init() is not guarded step by step as the app's is), it
        uncovers the keys and the fire's first frame. -->
   <script>
+    // #intro goes with it: it is black, and without its module it would
+    // cover everything for good.
     setTimeout(function () {
-      var splash = document.getElementById("splash");
-      if (splash && splash.parentNode) {
-        splash.parentNode.removeChild(splash);
-        if (window.console) console.error("[Boot] watchdog removed the splash");
+      var ids = ["intro", "splash"];
+      for (var i = 0; i < ids.length; i++) {
+        var el = document.getElementById(ids[i]);
+        if (el && el.parentNode) {
+          el.parentNode.removeChild(el);
+          if (window.console) console.error("[Boot] watchdog removed #" + ids[i]);
+        }
       }
     }, 35000);
   </script>
