@@ -12,7 +12,8 @@ import { AudioEngine, Mode } from "./audio.js";
 import { DanceScheduler } from "./dance.js";
 import { PLATFORM, keepScreenAlive, registerRemoteKeys, exitApp, isBackKey, applySafeArea, reduceMotion, danceLatencyFallbackMs } from "./platform.js";
 import { initDonation, noDonate } from "./donate.js";
-import { runBootSplash } from "./boot.js";
+import { runBootSplash, swallowClickOfPress } from "./boot.js";
+import { runIntro } from "./intro.js";
 import { createHud } from "./hud.js";
 import { startAnalytics } from "./analytics.js";
 
@@ -922,13 +923,26 @@ async function init() {
   // out only the click of a press that landed on the boot screen itself).
   // That file is the TV app's, copied and never edited here; if the app
   // takes that cure, this can go back beside the nag.
-  runBootSplash({
+  //
+  // Ahead of it, the Colorful River company splash (intro.js, the TV app's,
+  // copied; 1.2.0). The POST starts when it hands off, whether it played,
+  // failed or threw.
+  const post = () => runBootSplash({
     entitled: Promise.resolve(true),
+    holdFrom: performance.now(),
     onDone: () => {
       startThemeRotation();
       setTimeout(() => { openDonation = initDonation(palette); }, 0);
     },
   });
+  try {
+    runIntro({ isBackKey, swallowClickOfPress, onDone: post });
+  } catch (err) {
+    console.error("[Init] company splash failed:", err);
+    const intro = document.getElementById("intro");
+    if (intro) intro.remove();
+    post();
+  }
 
   // Cookieless visit counting (analytics.js); a no-op until a token is set.
   startAnalytics();

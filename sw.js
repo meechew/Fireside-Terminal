@@ -14,7 +14,7 @@
 // to the line below collide, and the merge takes the next free number.
 // PROVISIONAL (1.2.0, user to decide): the other reading of the rule leaves
 // v13 on the branch and makes the bump by hand in the merge.
-const CACHE = "fireside-v14"; // v14 = the 1.2.0 shell (dancing flames: js/dance.js and js/deck.js join the list; the eight-row POST, its tall stage and the v1.2.0 splash art; the shuffled deck; the compact donate card's six qr/logo-*.png join the list); v13 = js/analytics.js (cookieless visit counting) joins the shell; v12 = button spacing as margins, not flex gap (Chromium <84); v11 = boot POST deadline back to 30 s (v10 was 28 s); v9 = small-window layout fixes (phone landscape height fit, two-row theme strip, 15 px rail labels); v8 = the 1.1.0 shell
+const CACHE = "fireside-v14"; // v14 = the 1.2.0 shell (the Colorful River company splash: js/intro.js and media/colorful-river.mp4 join the list; dancing flames: js/dance.js and js/deck.js join the list; the eight-row POST, its tall stage and the v1.2.0 splash art; the shuffled deck; the compact donate card's six qr/logo-*.png join the list); v13 = js/analytics.js (cookieless visit counting) joins the shell; v12 = button spacing as margins, not flex gap (Chromium <84); v11 = boot POST deadline back to 30 s (v10 was 28 s); v9 = small-window layout fixes (phone landscape height fit, two-row theme strip, 15 px rail labels); v8 = the 1.1.0 shell
 
 const SHELL = [
   "./",
@@ -23,6 +23,7 @@ const SHELL = [
   "css/style.css",
   "js/main.js",
   "js/boot.js",
+  "js/intro.js",
   "js/constants.js",
   "js/palettes.js",
   "js/fire.js",
@@ -59,6 +60,8 @@ const SHELL = [
   "qr/logo-venmo.png",
   "qr/logo-square.png",
   "splash.png",
+  // 1.2.0: the Colorful River company splash, ahead of the POST (js/intro.js).
+  "media/colorful-river.mp4",
   "favicon.ico",
   "icons/favicon-48.png",
   "icons/icon-192.png",

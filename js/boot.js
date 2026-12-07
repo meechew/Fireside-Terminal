@@ -28,6 +28,12 @@
 // prompt lights at 7.99 s; it was 7.61 s until 1.2.0's dance row) and the
 // rest is the prompt waiting to be struck; TOTAL_MS is measured from
 // navigation start, so the wait absorbs whatever the beats above cost.
+// Since 1.2.0 the Colorful River company splash plays first (intro.js, ~10 s
+// if nobody skips it), and the deadline did not move for it: the splash
+// comes out of the prompt's wait, and an unattended TV still reaches the
+// fire 30 s after launch. The backdrop-alone hold is the one beat that
+// counts from the POST's own start instead (opts.holdFrom), so it is not
+// spent behind the splash.
 //
 // THE POST ITSELF IS THE SAME LENGTH FOR EVERY USER, WHATEVER THEY PAID. The
 // dot counts are what make that true: an 80T87 DETECTED on step 3 costs 1 dot
@@ -83,9 +89,10 @@ const DOT_COLUMN = 28;
 // The memory count's ceiling, in K. 640K because of course it is.
 const EMBERS_K = 640;
 
-// Timings, all ms. HOLD_MS is measured from navigation start, not from the
-// moment we are called, so a slow font load eats into the hold instead of
-// being added to it.
+// Timings, all ms. HOLD_MS is measured from opts.holdFrom (a performance.now()
+// value: when the company splash handed off), or from navigation start when
+// none is given, not from the moment we are called, so a slow font load eats
+// into the hold instead of being added to it.
 const HOLD_MS   = 1300;   // backdrop alone: version + copyright, nothing else
 const CURSOR_MS = 550;    // cursor blinks on an empty line before line 1
 const DOT_MS    = 230;    // one dot ticks in
@@ -425,6 +432,7 @@ export function runBootSplash(opts) {
   const final  = document.getElementById("splash-final");
   const prompt = document.getElementById("splash-prompt");
   const onDone = opts.onDone;
+  const holdFrom = opts.holdFrom || 0;
 
   // No splash in the DOM (or a stripped-down host page): nothing to animate.
   if (!splash || !stage || !post || !final) {
@@ -592,7 +600,7 @@ export function runBootSplash(opts) {
 
   async function sequence() {
     // Backdrop alone for the hold, then the cursor on its own line.
-    await sleep(Math.max(0, HOLD_MS - now()));
+    await sleep(Math.max(0, HOLD_MS - (now() - holdFrom)));
     render();
     await sleep(CURSOR_MS);
 
