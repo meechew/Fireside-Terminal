@@ -122,12 +122,21 @@ export function runIntro(opts) {
 
   // The skip seeks, and a video can only seek where its source allows it. A
   // blob always does, so load() fetches the file into one first. Where fetch
-  // is refused (file:// on LG, Samsung and Vega) the element loads the file
-  // itself, and those engines seek in a local file. Android's asset loader
-  // and Python's http.server send no byte ranges and could not seek; the
-  // blob covers both. If a seek is refused anyway, the skip fades out to
-  // black instead of the glow-out: shorter, never stuck.
+  // is refused (file:// on older engines) the element loads the file itself,
+  // and the TVs seek in a local file. Android's asset loader and Python's
+  // http.server send no byte ranges and could not seek; the blob covers both.
+  // If a seek is refused anyway, the skip fades out to black instead of the
+  // glow-out: shorter, never stuck.
+  //
+  // A blob the engine will not PLAY falls back to the file itself, once
+  // (sourceFailed, below). webOS 23+ (Chromium 132 under WebAppManager, seen
+  // 2026-12-07 on the C3) lets fetch() read the packaged file, so the blob
+  // was made, and then its media pipeline refused the blob: URL with error 4
+  // "Format error" while the same file by path played. Without the fallback
+  // the intro ended on its first frame and LG never showed the splash.
   let blobUrl = null;
+  let fellBack = false;
+  let playGen = 0;
   function load(then) {
     const src = video.getAttribute("data-src");
     let settled = false;
@@ -189,7 +198,25 @@ export function runIntro(opts) {
     skip();
   }
 
-  video.addEventListener("error", function () { finish("video error"); });
+  // The source failed: a blob gets one more try as the file itself; the file
+  // failing ends the intro. Both the error event and a play() refused with
+  // NotSupportedError come here, in whichever order the engine sends them.
+  function sourceFailed(why) {
+    if (finished) return;
+    if (!blobUrl || fellBack) { finish(why); return; }
+    fellBack = true;
+    console.warn("[Intro] " + why + " on the blob; playing the file itself");
+    URL.revokeObjectURL(blobUrl);
+    blobUrl = null;
+    video.src = video.getAttribute("data-src");
+    if (!reduced) start();   // the reduced still waits on its canplay instead
+  }
+
+  // A new src clears video.error, so an error event still in flight from the
+  // source just replaced finds none and is ignored.
+  video.addEventListener("error", function () {
+    if (video.error) sourceFailed("video error " + video.error.code);
+  });
   later(function () { finish("over " + CAP_MS + " ms"); }, CAP_MS);
 
   if (reduced) {
@@ -225,13 +252,20 @@ export function runIntro(opts) {
     start();
   });
 
+  // Each start() is a generation (playGen, declared with fellBack above, since
+  // load() can call start() synchronously): a play() promise from a source
+  // that has since been replaced (the blob, after sourceFailed) rejects with
+  // an AbortError that is not this attempt's business.
   function start() {
+    const mine = ++playGen;
     let p;
     try { p = video.play(); } catch (e) { p = null; }
     if (p && typeof p.then === "function") {
       p.catch(function (err) {
-        if (finished) return;
-        if (!video.muted) {          // sound refused without a gesture
+        if (finished || mine !== playGen) return;
+        if (err && err.name === "NotSupportedError") {
+          sourceFailed("play refused: NotSupportedError");
+        } else if (!video.muted) {   // sound refused without a gesture
           video.muted = true;
           start();
         } else {

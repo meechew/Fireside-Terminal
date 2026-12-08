@@ -120,11 +120,12 @@ const TOTAL_MS  = 30000;  // the whole POST, launch to fire, if nobody strikes
 // the same day's decision) name the dancers; the purchase table's row still
 // reads DANCING FLAMES, which stays the feature's name everywhere else.
 //
-// PROVISIONAL (1.2.0, user to decide): the label. Mixed case and a noun, like
-// its neighbors "640K embers" and "32-carol system"; a verb label ("Syncing
+// The label is the user's (2026-12-07: "Go with `Flame MIDI Interface`",
+// picked from twenty, the exemplar's kPostDanceLabel). A noun, like its
+// neighbors "640K embers" and "32-carol system"; a verb label ("Syncing
 // dancing flames", as first built) reads wrong in front of <WARMING UP>. At
 // most DOT_COLUMN - 2 = 26 characters, or its status word leaves the column
-// the other seven share. It is 13, so the row is 42 cells with WARMING UP
+// the other seven share. It is 20, so the row is 42 cells with WARMING UP
 // and 40 with DISABLED, inside the 46 of the TEX row that both stages are
 // measured for (TALL_W, below).
 // PROVISIONAL (1.2.0, user to decide): the two colors, which are the ones
@@ -137,7 +138,7 @@ const TOTAL_MS  = 30000;  // the whole POST, launch to fire, if nobody strikes
 // same day, gets no row, as in the exemplar. It has something to press (a
 // click on the fire opens the placard), so a free user finds it without
 // being told here.
-const POST_DANCE_LABEL = "Flame dancers";
+const POST_DANCE_LABEL = "Flame MIDI Interface";
 const POST_DANCE_ON    = "WARMING UP";   // TEX installed: green
 const POST_DANCE_OFF   = "DISABLED";     // not installed: yellow
 
