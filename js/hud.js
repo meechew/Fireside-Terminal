@@ -92,7 +92,7 @@ export class Hud {
     // Left: the left button's own edge (.panel carries padding: 0 12px).
     this.readout.style.left = `${L.leftX + 12}px`;
     // Right: mirrored onto the right button's edge, growing leftward.
-    this.nag.style.right = `${W - (L.rightX + PANEL_W - 12)}px`;
+    this.nagRight = `${W - (L.rightX + PANEL_W - 12)}px`;
     this.reflowNag();
   }
 
@@ -105,9 +105,15 @@ export class Hud {
     const L = this.layout;
     if (!L) return;
     this.nag.style.top = `${hudRowTop(L)}px`;
+    this.nag.style.left = "auto";
+    this.nag.style.right = this.nagRight;
     const box = this.nag.getBoundingClientRect();
     if (box.width && box.left < L.leftX + 12) {
+      // The row below, left-aligned under the readout (user, 2026-12-08),
+      // as in app/js/hud.js.
       this.nag.style.top = `${hudRowTop(L) + L.ch}px`;
+      this.nag.style.right = "auto";
+      this.nag.style.left = `${L.leftX + 12}px`;
     }
   }
 
