@@ -96,6 +96,25 @@ body.portrait .panel button + button { margin-top: 0; }
    before the labels do. */
 body.tight-rails .panel { padding: 0 4px; }
 
+/* --- A phone on its side: two keys per row (user decision 2026-12-09) -------
+   main.js adds `body.paired-rails` when one key per row would be under the
+   44 px touch floor (computeLayout, rule 3). Each rail becomes a 2-wide grid,
+   four rows, filled across then down: the portrait grid's pairing (FUEL / O2 /
+   sound / premium) on the left, the palettes in order on the right. The 6 px
+   gap is main.js's BTN_GAP, which sizes the rail; no side gutter (the rail's
+   own sides are the keys' outer edges, where the HUD row lines up). Grid gap
+   is Chromium 66+, unlike flexbox gap, so this holds on every engine.
+   minmax(0, 1fr) keeps the two columns equal whatever the labels' widths.
+   The TV app's css/style.css carries the same rules; change them together. */
+body.paired-rails .panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 6px;
+  padding: 0;
+}
+body.paired-rails .panel button + button { margin-top: 0; }
+
 /* --- Portrait: stacked controls (PLAN-1.1.0.md feature 10) ----------------
    main.js switches geometry and adds `body.portrait`; the two must move
    together. The rails become a block under the frame: the eight controls as a
