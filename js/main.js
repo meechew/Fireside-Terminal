@@ -134,15 +134,20 @@ function stepDemo() {
   }
 }
 
-// The box covers the fire grid exactly (COLS x ROWS cells from fireX,
-// fireY); the word moves inside it.
+// The box covers the fire grid exactly (layout.cols x ROWS cells from fireX,
+// fireY); the word moves inside it. The live column count, not COLS: a
+// window wider than 16:9, or a phone on its side, burns more than 80
+// (computeLayout, rules 1 and 3), and the word still spans DEMO_SPAN of it,
+// up to the box's height (line-height 1, so the word is px tall): past about
+// 210 columns, a window far wider than 16:9, the height is what stops it.
 function positionDemo() {
   if (!demo || !layout) return;
-  const px = Math.floor(layout.fontPx * DEMO_SPAN * COLS / DEMO_TEXT.length);
+  const px = Math.min(Math.floor(layout.fontPx * DEMO_SPAN * layout.cols / DEMO_TEXT.length),
+                      ROWS * layout.ch);
   Object.assign(demo.style, {
     left:   `${layout.fireX}px`,
     top:    `${layout.fireY}px`,
-    width:  `${COLS * layout.cw}px`,
+    width:  `${layout.cols * layout.cw}px`,
     height: `${ROWS * layout.ch}px`,
     font:   fontSpec(px),
   });
@@ -203,6 +208,9 @@ function measure(ctx, px) {
 //
 // LANDSCAPE is the TV layout: the bordered box between two vertical button
 // rails, mirroring AppLayout.cpp so the panels track the fire box.
+// Since 2026-12-09 it also widens the fire on a window wider than 16:9 and
+// pairs the keys on a phone on its side (the rules above RAIL_KEYS, below);
+// at 16:9 and narrower, off a phone, it is still exactly the TV layout.
 //
 // PORTRAIT (PLAN-1.1.0.md feature 10) stacks instead -- frame on top,
 // full-width controls underneath. It exists because 83 columns plus two
@@ -273,6 +281,55 @@ const FONT_FLOOR = 6;
 // over at a width no shipping phone reports even on its side.
 const RAIL_TIGHT_W = 100;
 
+// --- Wide windows and phones on their side (user decisions 2026-12-09) -----
+// Ported from the Qt exemplar's ScreenGeometry::compute()
+// (src/Frontend/ScreenGeometry.cpp), which leads layout design. Three rules,
+// all in the landscape branch of computeLayout(); none of them reaches
+// portrait, a 1920x1080 TV, or a tablet at 16:9 or narrower:
+//
+//   1. WIDER THAN 16:9 -> MORE FIRE COLUMNS. The fire font is what the
+//      height allows (the one a 16:9 window of the same height gets, wherever
+//      that window is height-bound), the box keeps that 16:9 layout's side
+//      margins, and every whole column that fits between them burns:
+//      cols = max(COLS, floor((W - 2*margin)/cw) - 3).
+//      Never fewer than COLS. The count is the layout's (`layout.cols`), and
+//      relayout() hands it to Fire.resize(), which rebuilds the grid, the log
+//      art, the ember bed and the hearth ledge for it; stoke and the dance's
+//      `across` read the fire's own count. 3440x1440: 128 columns.
+//   2. RAILS FILL THEIR MARGINS, AS ON A 1280x800 TABLET. A one-key-per-row
+//      rail is its margin less RAIL_AIR_PER_PX of the fire font each side,
+//      air to the window edge and to the frame (20 px at 1280x800's 18 px
+//      type, where the rail stays PANEL_W). Every size copies that tablet's
+//      proportions, TVs included: 1920x1080 rails are 362, not 225 (user
+//      decision 2026-12-09). Never narrower than today's rail, so a window
+//      whose margin cannot hold that keeps today's.
+//   3. PHONE ON ITS SIDE -> TWO KEYS PER ROW. When one key per row would come
+//      out under BTN_MIN_H, each rail pairs its keys, filled across then down
+//      (the portrait grid's pairing: FUEL / O2 / sound / premium, and the
+//      palettes in order), `body.paired-rails` in css/style.css. A paired key
+//      is as wide as the longest label at PORTRAIT_BTN_PX plus PAIR_PAD_X a
+//      side; BTN_GAP between keys both ways; PORTRAIT_MARGIN of air to the
+//      window edge and to the frame; no side gutter. Where the width cannot
+//      spare that beside a COLS-column box the keys narrow and the labels
+//      shrink with them (never under the fire font), so the fire never drops
+//      under COLS; whatever width is left over burns as extra columns.
+//
+// The pairing test asks the HEIGHT, not today's fit: it is made with the font
+// the window's height allows (tallFontPx), as the exemplar makes it with its
+// scaled font. Today's fit is squeezed by the 225 px rails on a small tablet
+// (962x552 lays out 11 px type, keys 42.5 px tall) and would flip it to pairs;
+// asked of the height, only a window under about 488 px tall pairs, which is
+// every phone on its side and no tablet.
+//
+// The exemplar's figures are logical pt/dp at its own scaled font; the web's
+// fit lands a pixel off here and there (9 px type where the exemplar has 8),
+// so its column counts differ: iPhone 16 (852x393) 82 here, 104 there.
+const RAIL_KEYS   = 8;    // keys per rail; both rails carry eight
+const RAIL_GAP    = 8;    // between one-per-row keys: .panel button + button
+const RAIL_GUTTER = 12;   // a one-per-row rail's side padding: .panel
+const PAIR_PAD_X  = 6;    // each side of the longest label in a paired key
+const RAIL_AIR_PER_PX = 20 / 18;   // rule 2: a rail's air per px of fire font
+
 const isPortrait = (W, H) => H > W && W < PORTRAIT_MAX_W;
 
 // env(safe-area-inset-*) is reachable from CSS only, so read it through a
@@ -314,11 +371,33 @@ function fitFont(borderW, rowBudget, availW, availH, limitW, limitH) {
   return px;
 }
 
+const INNER_ROWS = ROWS + 4;               // 36 (fire + logs + embers + hearth base)
+const TOTAL_ROWS = 1 + INNER_ROWS + 1 + 1;  // 39 (title lives in the bottom border)
+
+// Today's landscape fit: the COLS-column box between two rails of PANEL_W
+// (narrower only where the window cannot spare them). Returns the font and
+// the rail width, which rule 2 then widens to fill the margin.
+// computeLayout() runs it at the window's own size (wider than 16:9 too,
+// rule 1).
+function fitRails(W, H) {
+  const railW = Math.max(0, Math.min(PANEL_W, Math.floor((W - MIN_BOX_W - 40) / 2)));
+  const availW = W - 2 * railW - 40;   // keep the box between the panels
+  // The step-down limit is the wider W - 2*railW - 8: if rounding pushes the
+  // frame past the 40 px gutter it may eat into it rather than drop a whole
+  // font size, which at these sizes costs a quarter of the box width.
+  const fontPx = fitFont(COLS + 3, TOTAL_ROWS, availW, H * 0.96, W - 2 * railW - 8, H);
+  return { fontPx, railW };
+}
+
+// The largest font whose COLS-column frame fits the window's height, width no
+// object: the fire font a paired layout starts from (rule 3), and the one the
+// pairing test is made with.
+const tallFontPx = (H) => fitFont(COLS + 3, TOTAL_ROWS, Infinity, H * 0.96, Infinity, H);
+
 function computeLayout(W, H) {
-  const innerW = COLS + 1;            // 81
-  const borderW = COLS + 3;           // 83
-  const innerRows = ROWS + 4;         // 36 (fire + logs + embers + hearth base)
-  const totalRows = 1 + innerRows + 1 + 1; // 39 (title lives in the bottom border)
+  const boxW80 = COLS + 3;            // 83: the COLS-column box every fit is made against
+  const innerRows = INNER_ROWS;
+  const totalRows = TOTAL_ROWS;
   const portrait = isPortrait(W, H);
   // The HUD row sits one row BELOW the frame (constants.js hudRowTop), so in
   // portrait the vertical budget is the frame plus that row plus one spare.
@@ -327,6 +406,11 @@ function computeLayout(W, H) {
   const inset = safeInsets();
   let fontPx, railW = PANEL_W, frameTop = 0, frameBudgetH = 0;
   let blockTop = 0, controlsH = 0, stripPx = 0, stripH = STRIP_H, stripWrap = false;
+  // Rules 1 and 3: the box's side margin when its width is the window's to
+  // fill (more than COLS columns where they fit), or -1 for the COLS-column
+  // box centered as it always was.
+  let margin = -1;
+  let paired = false, pairPx = 0;
 
   if (portrait) {
     // The palette strip first, since its row count is part of the block the
@@ -355,18 +439,72 @@ function computeLayout(W, H) {
     frameTop     = inset.top + PORTRAIT_MARGIN;
     frameBudgetH = H - inset.top - inset.bottom - blockH - PORTRAIT_MARGIN * 3;
     blockTop     = H - inset.bottom - PORTRAIT_MARGIN - blockH;
-    fontPx = fitFont(borderW, totalRows + HUD_ROWS, availW, frameBudgetH, availW, frameBudgetH);
+    fontPx = fitFont(boxW80, totalRows + HUD_ROWS, availW, frameBudgetH, availW, frameBudgetH);
   } else {
-    railW = Math.max(0, Math.min(PANEL_W, Math.floor((W - MIN_BOX_W - 40) / 2)));
     frameBudgetH = H * 0.96;
-    const availW = W - 2 * railW - 40;   // keep the box between the panels
-    // The step-down limit is the wider W - 2*railW - 8: if rounding pushes the
-    // frame past the 40 px gutter it may eat into it rather than drop a whole
-    // font size, which at these sizes costs a quarter of the box width.
-    fontPx = fitFont(borderW, totalRows, availW, frameBudgetH, W - 2 * railW - 8, H);
+    // Rule 3's test: would one key per row, in rails as tall as the frame the
+    // height allows, come out under the touch floor? (Asked of the height on
+    // purpose; see the rules above.)
+    const tallPx = tallFontPx(H);
+    const tallH  = innerRows * measure(fireCtx, tallPx).ch;
+    const keyH = (h) => (h - (RAIL_KEYS - 1) * RAIL_GAP) / RAIL_KEYS;
+    paired = keyH(tallH) < BTN_MIN_H;
+    // Wider than 16:9 and short (868-987 x 488-555, e.g. 900x500), the
+    // height allows a roomy font but the 225 px rails squeeze today's fit to
+    // 8-9 px, leaving one-per-row keys of 29-43 px: pair those too.
+    if (!paired && W * 9 > H * 16) {
+      paired = keyH(innerRows * measure(fireCtx, fitRails(W, H).fontPx).ch) < BTN_MIN_H;
+    }
+
+    if (paired) {
+      // A phone on its side. The font is what the height allows, NOT what
+      // fits between 225 px rails (that put ~7 px type between them), and
+      // steps down only if COLS columns and two of the narrowest paired rails
+      // (labels at the fire font itself) cannot share the width.
+      const labels = LEFT_LABELS.concat(PALETTES.map((p) => p.name));
+      const labelW = (px) => {
+        fireCtx.font = fontSpec(px);
+        return labels.reduce((w, s) => Math.max(w, fireCtx.measureText(s).width), 0);
+      };
+      const pairRailW = (px) => 2 * (Math.ceil(labelW(px)) + 2 * PAIR_PAD_X) + BTN_GAP;
+      const needW = (px) => boxW80 * measure(fireCtx, px).cw + 2 * (pairRailW(px) + 2 * PORTRAIT_MARGIN);
+      fontPx = tallPx;
+      while (fontPx > FONT_FLOOR && needW(fontPx) > W) fontPx--;
+
+      // The rail: as wide as a PORTRAIT_BTN_PX label wants, or what the width
+      // beside the COLS-column box can spare; the label size is whatever the
+      // key then holds, between the fire font and PORTRAIT_BTN_PX.
+      const room = Math.floor((W - boxW80 * measure(fireCtx, fontPx).cw) / 2) - 2 * PORTRAIT_MARGIN;
+      railW = Math.max(0, Math.min(pairRailW(PORTRAIT_BTN_PX), room));
+      const keyW = Math.floor((railW - BTN_GAP) / 2);
+      const fitPx = Math.floor((keyW - 2 * PAIR_PAD_X) / (labelW(100) / 100));
+      pairPx = Math.max(fontPx, Math.min(PORTRAIT_BTN_PX, fitPx));
+      margin = railW + 2 * PORTRAIT_MARGIN;
+    } else if (W * 9 > H * 16) {
+      // Wider than 16:9 (rule 1): the margins of a 16:9 window as tall as
+      // this one, and the extra width is fire. The font is today's fit at
+      // the real width, which wider than 16:9 is what the height allows; on
+      // any window from about 630 px tall up that is the 16:9 window's
+      // own font. Under that the 16:9 window's font is squeezed by its 225 px
+      // rails rather than its height (1000x500: 9 px, keys 33.5 px tall,
+      // where today's fit gives 12 px and 47 px keys), so the wider window
+      // keeps its own, and its margin never drops under today's clearance
+      // (a rail plus half the 40 px gutter), which that font needs.
+      ({ fontPx, railW } = fitRails(W, H));
+      const W16 = Math.round(H * 16 / 9);
+      margin = Math.max(Math.floor((W16 - boxW80 * measure(fireCtx, fontPx).cw) / 2), railW + 20);
+    } else {
+      // 16:9 and narrower: the TV layout, exactly as it always was.
+      ({ fontPx, railW } = fitRails(W, H));
+    }
   }
 
   const { cw, ch, ascent } = measure(fireCtx, fontPx);
+
+  // The column count: COLS, or every whole column the margins leave room for.
+  const cols = margin < 0 ? COLS : Math.max(COLS, Math.floor((W - 2 * margin) / cw) - 3);
+  const innerW = cols + 1;            // 81 at COLS
+  const borderW = cols + 3;           // 83 at COLS
 
   const borderX = Math.floor((W - borderW * cw) / 2);
   const borderY = portrait
@@ -376,19 +514,32 @@ function computeLayout(W, H) {
   const fireY = borderY + ch;
   const rightBorderX = borderX + (innerW + 1) * cw;
   const bottomBorderY = fireY + innerRows * ch;
-  const borderRight = borderX + (COLS + 2) * cw;
+  const borderRight = borderX + (cols + 2) * cw;
+
+  // Rule 2: a one-key-per-row rail fills the narrower of its two margins,
+  // less RAIL_AIR_PER_PX of the fire font each side (1920x1080: 362 wide,
+  // 29 px of air), but never drops under today's width.
+  const frameRight = borderRight + cw;
+  if (!portrait && !paired) {
+    const side = Math.min(borderX, W - frameRight);
+    railW = Math.max(railW, side - 2 * Math.round(fontPx * RAIL_AIR_PER_PX));
+  }
 
   // Panel boxes. Landscape (AppLayout.cpp): vertically aligned to the inner
   // rows, centered in the left/right margins around the bordered box.
   // Portrait: full-bleed under the frame, controls grid then palette strip.
+  //
+  // Both rails are centered in their true margins, from the frame's outer
+  // edge to the window's, so the air either side of a rail is even.
   const railY = borderY + ch;
   const railH = innerRows * ch;
+  const rightEdge = frameRight;
   const leftBox = portrait
     ? { x: 0, y: blockTop, w: W, h: controlsH }
     : { x: Math.floor(borderX / 2 - railW / 2), y: railY, w: railW, h: railH };
   const rightBox = portrait
     ? { x: 0, y: blockTop + controlsH + BTN_GAP, w: W, h: stripH }
-    : { x: Math.floor((borderRight + W) / 2 - railW / 2), y: railY, w: railW, h: railH };
+    : { x: Math.floor((rightEdge + W) / 2 - railW / 2), y: railY, w: railW, h: railH };
 
   // HUD/burn-in anchors -- deliberately NOT the panel boxes above. hud.js and
   // crt.js read the readout row as `leftX + 12` and `rightX + PANEL_W - 12`.
@@ -397,9 +548,15 @@ function computeLayout(W, H) {
   // geometries rather than forked. Landscape at full
   // rail width reproduces the old values exactly; portrait anchors the row
   // just inside the frame, since there are no rails beside it any more.
-  const leftX  = portrait ? borderX : leftBox.x;
+  //
+  // In landscape the row lines up on the keys' OUTER edges: RAIL_GUTTER in
+  // from a one-per-row rail's sides, and the rail's own sides when the keys
+  // are paired (no gutter), so leftX / rightX are set back by the 12 the
+  // readers add. Any rail width works: the readers never see railW.
+  const gutter = paired ? 0 : RAIL_GUTTER;
+  const leftX  = portrait ? borderX : leftBox.x + gutter - 12;
   const rightX = portrait ? borderX + borderW * cw - PANEL_W
-                          : rightBox.x + railW - PANEL_W;
+                          : rightBox.x + railW - gutter + 12 - PANEL_W;
 
   // Landscape panel type. The rails' labels are the fire font, as on the TVs
   // -- but that font is sized to put 83 columns across the window, and on a
@@ -411,10 +568,11 @@ function computeLayout(W, H) {
   // font is already the larger and nothing changes; the lift only reaches
   // windows under about 1100 px wide, where the fire font has dropped below
   // PORTRAIT_BTN_PX. The 12 / 4 px gutters and the 8 px gap are .panel's in
-  // css/style.css; change them together.
-  const tightRails = !portrait && railW < RAIL_TIGHT_W;
-  let railPx = fontPx;
-  if (!portrait && fontPx < PORTRAIT_BTN_PX) {
+  // css/style.css; change them together. A phone on its side no longer comes
+  // through here: its keys pair (rule 3) and carry pairPx.
+  const tightRails = !portrait && !paired && railW < RAIL_TIGHT_W;
+  let railPx = paired ? pairPx : fontPx;
+  if (!portrait && !paired && fontPx < PORTRAIT_BTN_PX) {
     const base     = measure(fireCtx, 100);
     const labelMax = LEFT_LABELS.concat(PALETTES.map((p) => p.name))
       .reduce((n, s) => Math.max(n, s.length), 1);
@@ -427,6 +585,7 @@ function computeLayout(W, H) {
 
   return {
     portrait, fontPx, font: fontSpec(fontPx), cw, ch, ascent,
+    cols,   // fire columns: COLS, more on a window wider than 16:9 or a phone on its side
     borderX, borderY, fireX, fireY, rightBorderX, bottomBorderY,
     innerW, innerRows, borderW,
     leftBox, rightBox, leftX, rightX,
@@ -436,6 +595,7 @@ function computeLayout(W, H) {
     stripPx: portrait ? stripPx : railPx,
     stripWrap,
     tightRails,
+    pairedRails: paired,
   };
 }
 
@@ -488,6 +648,7 @@ function positionPanels() {
   document.body.classList.toggle("portrait", layout.portrait);
   document.body.classList.toggle("strip-wrap", layout.stripWrap);
   document.body.classList.toggle("tight-rails", layout.tightRails);
+  document.body.classList.toggle("paired-rails", layout.pairedRails);
   for (const [panel, box] of [[leftPanel, layout.leftBox], [rightPanel, layout.rightBox]]) {
     panel.style.left = `${box.x}px`;
     panel.style.top = `${box.y}px`;
@@ -819,6 +980,10 @@ function relayout() {
   fireCanvas.width = W;
   fireCanvas.height = H;
   layout = computeLayout(W, H);
+  // A resize or rotation can change the column count (a window wider than
+  // 16:9, a phone on its side): the fire rebuilds its grid to match before
+  // anything draws it. Same count, no-op.
+  fire.resize(layout.cols);
   crt.resize(W, H, layout);
   positionPanels();
   if (hud) {

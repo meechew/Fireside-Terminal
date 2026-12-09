@@ -89,7 +89,9 @@ export class Hud {
       el.style.height = `${L.ch}px`;
       el.style.top = `${hudRowTop(L)}px`;
     }
-    // Left: the left button's own edge (.panel carries padding: 0 12px).
+    // Left: the left button's own edge (.panel carries padding: 0 12px;
+    // main.js sets leftX / rightX back by the 12 where the keys are paired
+    // and the rail has no gutter, so this + 12 still lands on the keys).
     this.readout.style.left = `${L.leftX + 12}px`;
     // Right: mirrored onto the right button's edge, growing leftward.
     this.nagRight = `${W - (L.rightX + PANEL_W - 12)}px`;

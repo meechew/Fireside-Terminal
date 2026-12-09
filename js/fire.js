@@ -1,5 +1,8 @@
-// Ported 1:1 from src/Core/BurningLog.cpp — Doom-style ASCII fire on an
-// 80x32 heat grid, rendered as monospace text with the bordered "log" frame.
+// Ported 1:1 from src/Core/BurningLog.cpp — Doom-style ASCII fire on a
+// cols x 32 heat grid, rendered as monospace text with the bordered "log"
+// frame. cols is COLS (80) on every TV; a window wider than 16:9, or a phone
+// on its side, gets more (main.js computeLayout, user decision 2026-12-09),
+// and relayout() hands the count to resize().
 // The simulation half of that file has since moved to src/Core/FireEngine.cpp,
 // which is what stoke() and dance() here are kept in step with.
 
@@ -142,11 +145,21 @@ const BURST_CONTRAST     = 1.6;   // strength exponent: faint beats shrink, acce
 const BURST_MAX_MOTES    = 240;   // embers alive at once, all bursts
 
 // Log art: one split log stacked on two, bark ≡ with (@ @) end grain, over a
-// glowing ember bed. Both rows are exactly cols-1 (79) characters.
-const LOG_TOP =
-  " ".repeat(19) + "(@" + "≡".repeat(37) + "@)" + " ".repeat(19);
-const LOG_BOTTOM =
-  "  " + "(@" + "≡".repeat(33) + "@)" + " " + "(@" + "≡".repeat(32) + "@)" + "   ";
+// glowing ember bed. Both rows are exactly cols-1 characters, built for the
+// grid's width: at COLS they are the strings the box has always drawn (19
+// columns in, a 37-bar top log; two in, bottom logs of 33 and 32 bars). A
+// wider grid keeps the shape: the bottom pair still fills the row less two
+// columns each side (one gap between them, the odd bar to the left), and the
+// top log keeps its 37/80 share of the width, centered over them. Mirrors
+// the exemplar's BurningLog constructor (src/Core/BurningLog.cpp).
+function logArt(cols) {
+  const log = (bars) => "(@" + "≡".repeat(bars) + "@)";
+  const topBars = Math.floor(37 * cols / COLS);
+  const top = " ".repeat(Math.floor((cols - 1 - (topBars + 4)) / 2)) + log(topBars);
+  const bottomBars = cols - 15;   // the row less 2 lead, two logs' 4 ends each, 1 gap
+  const bottom = "  " + log(Math.ceil(bottomBars / 2)) + " " + log(Math.floor(bottomBars / 2));
+  return { top: top.padEnd(cols - 1), bottom: bottom.padEnd(cols - 1) };
+}
 
 export class Fire {
   constructor() {
@@ -164,6 +177,35 @@ export class Fire {
     this.motes = [];     // live burst embers
     this.lift = 0;       // KillerKard flare lift, 0..1, set by Dance.Flare
     this.glow = new Uint8Array(this.cols * this.rows);
+    this.logs = logArt(this.cols);
+  }
+
+  // A new grid width: a resize or a rotation took the layout across a column
+  // boundary (main.js relayout). The fire is kept, not restarted: the columns
+  // the two widths share are copied across centered, and the new ones start
+  // cold (the next step() seeds their bottom row like any other). Sparks and
+  // burst embers move with the columns under them; whatever lands off the
+  // grid dies on its next step. The ember bed is rolled again for the new
+  // width, and the log art and hearth ledge follow it.
+  resize(cols) {
+    if (cols === this.cols) return;
+    const { rows } = this;
+    const old   = this.cols;
+    const shift = Math.floor((cols - old) / 2);   // new column = old column + shift
+    const heat  = new Uint8Array(cols * rows);
+    const from  = Math.max(0, shift);
+    const to    = Math.min(cols, old + shift);
+    for (let y = 0; y < rows; y++) {
+      for (let x = from; x < to; x++) heat[y * cols + x] = this.heat[y * old + x - shift];
+    }
+    this.cols = cols;
+    this.heat = heat;
+    this.glow = new Uint8Array(cols * rows);
+    for (let i = 0; i < this.sparks.length; i++) this.sparks[i].x += shift;
+    for (let i = 0; i < this.motes.length; i++) this.motes[i].x += shift;
+    this.plotMotes();
+    this.embers = this.buildEmbers();
+    this.logs = logArt(cols);
   }
 
   // A cell's heat as drawn: the fire, or a burst ember over it if hotter.
@@ -684,8 +726,8 @@ export class Fire {
       }
     };
     ctx.fillStyle = palette.wood;
-    drawLog(0, LOG_TOP);
-    drawLog(1, LOG_BOTTOM);
+    drawLog(0, this.logs.top);
+    drawLog(1, this.logs.bottom);
 
     const emberY = logY + 2 * ch + ascent;
     lastColor = null;
@@ -698,7 +740,8 @@ export class Fire {
     }
 
     // Hearth base — a solid masonry ledge the coals rest on, in the frame
-    // color so it reads as part of the fireplace surround.
+    // color so it reads as part of the fireplace surround. cols-1 glyphs,
+    // the ember bed's width.
     ctx.fillStyle = text;
     drawLog(3, "▀".repeat(this.embers.length));
   }
