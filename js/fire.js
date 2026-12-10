@@ -99,10 +99,10 @@ export class Fire {
     return { glyph: r < 0.95 ? "∙" : "·", heat: 145 + randInt(20) };
   }
 
-  incrementOxygen() { this.oxygen = Math.min(this.oxygen + 1, PARAM_MAX); }
-  decrementOxygen() { this.oxygen = Math.max(this.oxygen - 1, PARAM_MIN); }
-  incrementFuel()   { this.fuel   = Math.min(this.fuel + 1, PARAM_MAX); }
-  decrementFuel()   { this.fuel   = Math.max(this.fuel - 1, PARAM_MIN); }
+  incrementOxygen() { this.oxygen = Math.min(this.oxygen + 5, PARAM_MAX); }
+  decrementOxygen() { this.oxygen = Math.max(this.oxygen - 5, PARAM_MIN); }
+  incrementFuel()   { this.fuel   = Math.min(this.fuel + 5, PARAM_MAX); }
+  decrementFuel()   { this.fuel   = Math.max(this.fuel - 5, PARAM_MIN); }
 
   // Stoke the fire (PLAN-1.1.0.md feature 1): a click bursts the struck cell
   // and throws a shower of sparks out of it. Only the particles are stored --
