@@ -1,0 +1,9 @@
+# The readable ES-module source is a BUILD INPUT, not a deliverable of this
+# deploy repo. It is kept in step with the app (meechew/yule_log, app/js) via
+# the usual copy/generate workflow and bundled by build.mjs into build/, which
+# is the only JavaScript committed and served. Keeping js/ out of the repo is
+# what makes the obfuscation real: a committed module would be served raw.
+js/
+
+# Toolchain
+node_modules/

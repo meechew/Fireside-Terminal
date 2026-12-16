@@ -14,34 +14,20 @@
 // to the line below collide, and the merge takes the next free number.
 // PROVISIONAL (1.2.0, user to decide): the other reading of the rule leaves
 // v13 on the branch and makes the bump by hand in the merge.
-const CACHE = "fireside-v14"; // v14 = the 1.2.0 shell (the Colorful River company splash: js/intro.js and media/colorful-river.mp4 join the list; dancing flames: js/dance.js and js/deck.js join the list; the eight-row POST, its tall stage and the v1.2.0 splash art; the shuffled deck; the compact donate card's six qr/logo-*.png join the list); v13 = js/analytics.js (cookieless visit counting) joins the shell; v12 = button spacing as margins, not flex gap (Chromium <84); v11 = boot POST deadline back to 30 s (v10 was 28 s); v9 = small-window layout fixes (phone landscape height fit, two-row theme strip, 15 px rail labels); v8 = the 1.1.0 shell
+const CACHE = "fireside-v15"; // v15 = the js/ module shell replaced by the bundled, minified build (build/app.js + build/worklet.js); v14 = the 1.2.0 shell (the Colorful River company splash: js/intro.js and media/colorful-river.mp4 join the list; dancing flames: js/dance.js and js/deck.js join the list; the eight-row POST, its tall stage and the v1.2.0 splash art; the shuffled deck; the compact donate card's six qr/logo-*.png join the list); v13 = js/analytics.js (cookieless visit counting) joins the shell; v12 = button spacing as margins, not flex gap (Chromium <84); v11 = boot POST deadline back to 30 s (v10 was 28 s); v9 = small-window layout fixes (phone landscape height fit, two-row theme strip, 15 px rail labels); v8 = the 1.1.0 shell
 
 const SHELL = [
   "./",
   "index.html",
   "manifest.webmanifest",
   "css/style.css",
-  "js/main.js",
-  "js/boot.js",
-  "js/intro.js",
-  "js/constants.js",
-  "js/palettes.js",
-  "js/fire.js",
-  // 1.2.0. main.js imports dance.js: without it here an installed copy has no
-  // module graph offline, so no fire. deck.js is the worklet's deck kept as a
-  // module (a twin of the TV app's, where the file-audio engine imports it);
-  // nothing in this edition imports it yet, and it is listed so that the day
-  // something does, the offline copy already has it.
-  "js/dance.js",
-  "js/deck.js",
-  "js/crt.js",
-  "js/hud.js",
-  "js/audio.js",
-  "js/songs.js",
-  "js/platform.js",
-  "js/donate.js",
-  "js/analytics.js",
-  "js/audio/fireside-processor.js",
+  // The whole app, bundled + minified by build.mjs. The readable js/ source is
+  // no longer committed or served (see .gitignore / README), so the offline
+  // shell precaches the built output instead of the raw module graph. app.js is
+  // the js/main.js graph; worklet.js is js/audio/fireside-processor.js, loaded
+  // by URL (addModule) so it stays a separate file.
+  "build/app.js",
+  "build/worklet.js",
   "fonts/LessPerfectDOSVGA.ttf",
   "qr/btc.png",
   "qr/eth.png",
